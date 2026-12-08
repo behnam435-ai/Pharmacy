@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>راهنمای نسخه ۷: بازطراحی داشبورد، وظایف و ادغام حضور/مرخصی</title>
+<style>
+body{font:15px/1.9 Tahoma,"Segoe UI",sans-serif;max-width:780px;margin:auto;padding:16px;background:#F6FAF4;color:#1D2E22}
+h1{font-size:21px}h2{font-size:17px;margin-top:28px;border-bottom:2px solid #DBE8DD;padding-bottom:4px}h3{font-size:15px;margin:16px 0 4px}
+.c{background:#fff;border:1px solid #DBE8DD;border-radius:16px;padding:10px 14px;margin:10px 0}
+pre{direction:ltr;text-align:left;background:#10231a;color:#d9f3e4;padding:10px 12px;border-radius:12px;overflow:auto;margin:6px 0;font:13px/1.6 Menlo,Consolas,monospace;white-space:pre-wrap}
+button.cp{background:#2B7A57;color:#fff;border:0;border-radius:10px;padding:3px 12px;font:inherit;cursor:pointer}
+table{border-collapse:collapse;width:100%;font-size:13.5px}td,th{border:1px solid #DBE8DD;padding:6px 8px;text-align:right;vertical-align:top}th{background:#E3F1E8}
+code{direction:ltr;unicode-bidi:embed;background:#E3F1E8;padding:0 5px;border-radius:6px;font-size:13px}
+.w{background:#FFF3E0;border-color:#F0C98A}
+</style>
+</head>
+<body>
+<h1>راهنمای نسخه ۷ (سه تغییر): داشبورد مدیر، صفحه‌ی وظایف مدیر، ادغام «حضور» و «مرخصی»</h1>
+
+<h2>۱. چه چیزی عوض شد</h2>
+<div class="c"><table>
+<tr><th>تغییر</th><th>فایل‌های دست‌خورده</th></tr>
+<tr><td>داشبورد مدیر: هدر فشرده، ۴ کارت آماری قابل‌کلیک، حضور و غیاب، گزارش روزانه، آخرین فعالیت کاربران، پیشرفت نواحی، هشدارها، خلاصه مدیریتی + صفحه‌های جزئیات (<code>dat dlv dlg dal dod dun dzn</code>)</td><td><code>public/tabs/admin.js</code>، <code>public/core.js</code>، <code>public/app.css</code></td></tr>
+<tr><td>صفحه‌ی وظایف مدیر: انتخاب پرسنل ← تقویم ← «+ افزودن وظیفه» ← وظایف روز (گروه‌بندی بر اساس پرسنل) و پنجره‌ی ثبت (Bottom Sheet)</td><td><code>public/tabs/admin.js</code>، <code>public/app.css</code>، <code>public/core.js</code> (تابع <code>jcal</code>)</td></tr>
+<tr><td>تب «حضور» = ثبت ورود/خروج (بالا) + مرخصی (پایین)؛ تب جدا «مرخصی» از منوی پرسنل حذف شد</td><td><code>public/tabs/staff.js</code>، <code>public/core.js</code></td></tr>
+<tr><td>نسخه‌ی کش گوشی‌ها</td><td><code>public/sw.js</code> (<code>v6</code> ← <code>v7</code>)</td></tr>
+</table>
+<p>سرور، دیتابیس و منطق مالی دست نخورده‌اند. هیچ داده‌ای حذف یا منتقل نمی‌شود؛ وظایف و مرخصی‌های قبلی همان‌طور که بودند نمایش داده می‌شوند.</p></div>
+
+<h2>۲. اعمال روی سرور (girnade.ir)</h2>
+<div class="c w"><b>قبل از شروع:</b> فایل‌های <code>pharmacy-merged.tar.gz</code> را در پوشه‌ی Downloads مک بگذارید. داده‌ها در <code>/var/lib/pharmacy-merged</code> هستند و با به‌روزرسانی دست نمی‌خورند، ولی یک پشتیبان دستی بگیرید.</div>
+
+<h3>گام ۱: ارسال فایل از مک (Terminal مک)</h3>
+<pre id="c1">cd ~/Downloads
+scp pharmacy-merged.tar.gz root@45.11.187.35:/root/</pre><button class="cp" data-t="c1">کپی</button>
+
+<h3>گام ۲: ورود به سرور</h3>
+<pre id="c2">ssh root@45.11.187.35</pre><button class="cp" data-t="c2">کپی</button>
+
+<h3>گام ۳: پشتیبان دستی از داده‌ها (روی سرور)</h3>
+<pre id="c3">cp -r /var/lib/pharmacy-merged /root/data-backup-before-v7</pre><button class="cp" data-t="c3">کپی</button>
+
+<h3>گام ۴: باز کردن و نصب (روی سرور)</h3>
+<pre id="c4">cd /root
+tar -xzf pharmacy-merged.tar.gz
+cd pharmacy-merged
+bash deploy/install.sh</pre><button class="cp" data-t="c4">کپی</button>
+
+<h3>گام ۵: بررسی سالم بودن</h3>
+<pre id="c5">systemctl status pharmacy --no-pager
+journalctl -u pharmacy -n 20 --no-pager
+bash deploy/check-https.sh girnade.ir</pre><button class="cp" data-t="c5">کپی</button>
+
+<h3>گام ۶: گوشی‌ها</h3>
+<p>برنامه را کامل ببندید و دوباره باز کنید (گاهی دو بار)، چون نسخه‌ی کش <code>v7</code> است. اگر هنوز ظاهر قدیمی بود: از مرورگر، داده‌ی سایت girnade.ir را پاک کنید یا برنامه را از صفحه‌ی اصلی حذف و دوباره اضافه کنید. <b>داده‌ی ثبت‌نشده‌ی آفلاین ممکن است از بین برود؛ قبلش «ثبت و ارسال» را بزنید.</b></p>
+
+<h3>برگشت به نسخه‌ی قبل (اگر مشکلی بود)</h3>
+<p>نسخه‌ی قبلی (<code>v6</code>) را دوباره با همان گام‌های ۱ تا ۴ نصب کنید. چون ساختار دیتابیس عوض نشده، برگشت امن است.</p>
+
+<h2>۳. چک‌لیست تست روی گوشی</h2>
+<div class="c"><ol>
+<li>با کاربر مدیر وارد شوید؛ هدر: نام، تاریخ، زنگ با شماره‌ی خوانده‌نشده، «خروج».</li>
+<li>چهار کارت بالا را یکی‌یکی لمس کنید؛ هرکدام باید به صفحه‌ی خودش برود و «بازگشت» کار کند.</li>
+<li>در «حضور و غیاب امروز» یک نفر را لمس کنید؛ جزئیات ۱۴ روز اخیر او باید باز شود.</li>
+<li>«گزارش روزانه» یک نفر را لمس کنید؛ باید به گزارش‌های همان نفر برود.</li>
+<li>«پیشرفت نواحی»: اعداد را با تیک‌های فهرست هر ناحیه (تب تاریخ نزدیک) مقایسه کنید.</li>
+<li>تب وظایف: پرسنل ← تقویم ← «+ افزودن وظیفه». یک وظیفه برای دو نفر ثبت کنید؛ با کاربر پرسنل وارد شوید و ببینید رسیده است.</li>
+<li>در یک روز دیگر تقویم بزنید؛ تقویم نباید جابه‌جا شود. «انجام شد» و «حذف» (با تأیید) را امتحان کنید.</li>
+<li>با کاربر پرسنل دارای دسترسی حضور و مرخصی: یک تب «حضور»، بالا ثبت ورود، پایین مرخصی.</li>
+<li>منوی پایین روی محتوا نیفتاده باشد؛ برنامه را روی یک گوشی کوچک هم ببینید.</li>
+</ol></div>
+
+<h2>۴. یاد گرفتن تغییر ظاهر روی مک</h2>
+<h3>یک‌بار نصب</h3>
+<p>Node.js نسخه ۲۲ را از سایت nodejs.org نصب کنید و VS Code (code.visualstudio.com) را هم. پوشه‌ی <code>pharmacy-merged</code> را از zip باز کنید (مثلاً در <code>~/pharmacy-merged</code>).</p>
+<pre id="m1">cd ~/pharmacy-merged
+node tools/init.mjs
+node tools/create-admin.mjs "رمز-آزمایشی-۱۲۳۴۵۶۷۸"
+npm start</pre><button class="cp" data-t="m1">کپی</button>
+<p>بعد در مرورگر مک بروید به <code>http://127.0.0.1:3000</code> و با <code>admin</code> و همان رمز وارد شوید. این نسخه‌ی <b>آزمایشی روی مک است</b> و به سرور اصلی ربطی ندارد (داده‌ی خودش را دارد). با Ctrl+C سرور متوقف می‌شود.</p>
+<h3>چرخه‌ی کار</h3>
+<ol>
+<li>فایل را در VS Code ویرایش و ذخیره کنید.</li>
+<li>مرورگر را تازه کنید (Cmd+Shift+R).</li>
+<li>راضی بودید: <code>public/sw.js</code> را باز کنید و عدد <code>VERSION</code> را یکی زیاد کنید (<code>'v8'</code>).</li>
+<li>آزمون‌ها: <code>npm test</code> (باید «fail 0» ببینید).</li>
+<li>بسته‌ی جدید بسازید و مثل بخش ۲ روی سرور بگذارید:</li>
+</ol>
+<pre id="m2">cd ~
+tar --exclude=pharmacy-merged/data --exclude=pharmacy-merged/node_modules -czf pharmacy-merged.tar.gz pharmacy-merged</pre><button class="cp" data-t="m2">کپی</button>
+
+<h3>کجا چه چیزی را عوض کنم؟</h3>
+<div class="c"><table>
+<tr><th>می‌خواهم…</th><th>کجا</th></tr>
+<tr><td>رنگ‌ها (سبز اصلی، قرمز، بنفش، نارنجی)</td><td><code>public/app.css</code> خط‌های اول، بلوک <code>:root</code> (<code>--pr</code> سبز، <code>--co</code> قرمز، <code>--pl</code> بنفش، <code>--am</code> نارنجی)</td></tr>
+<tr><td>گردی گوشه‌ی کارت‌ها</td><td><code>--r</code> در <code>:root</code></td></tr>
+<tr><td>اندازه یا ارتفاع هدر ادمین</td><td><code>app.css</code> انتهای فایل، <code>.hd</code> و <code>.av</code>؛ محتوای هدر در <code>core.js</code> تابع <code>render</code> (متغیر <code>head</code>)</td></tr>
+<tr><td>چهار کارت آماری بالای داشبورد</td><td><code>admin.js</code>: تابع <code>sCard</code> و ردیف <code>.stat2</code> در <code>V.dash</code>؛ استایل <code>.sc</code></td></tr>
+<tr><td>ترتیب بخش‌های داشبورد</td><td>جابه‌جا کردن بلوک‌های <code>&lt;div class="c"&gt;</code> داخل <code>V.dash</code> (هرکدام یک کارت است)</td></tr>
+<tr><td>تعداد فعالیت نمایش‌داده‌شده</td><td><code>actList(3)</code> داخل <code>V.dash</code></td></tr>
+<tr><td>رنگ نوار پیشرفت نواحی (۸۰ و ۵۰ درصد)</td><td>تابع <code>barCls</code> در <code>admin.js</code></td></tr>
+<tr><td>تعداد هشدار نمایش‌داده‌شده در داشبورد</td><td><code>AL.slice(0, 3)</code> در <code>V.dash</code></td></tr>
+<tr><td>صفحه‌ی وظایف</td><td><code>admin.js</code> از <code>tkCard</code> تا <code>F.tdel</code>: <code>V.tk</code> (ترتیب بخش‌ها)، <code>tkSheet</code> (فرم ثبت)، <code>tkGroups</code> (گروه‌بندی)</td></tr>
+<tr><td>رنگ روز انتخاب‌شده در تقویم وظایف</td><td><code>app.css</code>: <code>.jc.dots button.sel</code></td></tr>
+<tr><td>ترتیب تب‌های منوی پایین ادمین</td><td><code>core.js</code> تابع <code>render</code>، آرایه‌ی <code>tabs</code></td></tr>
+<tr><td>محتوای تب «حضور» پرسنل</td><td><code>staff.js</code>: <code>attPart</code> (ورود/خروج)، <code>lvPart</code> (مرخصی)، و <code>V.att</code> که این دو را کنار هم می‌گذارد</td></tr>
+</table></div>
+
+<h2>۵. مواردی که باید بدانید (صادقانه)</h2>
+<div class="c w"><ul>
+<li><b>ظاهر را روی گوشی واقعی ندیده‌ام.</b> فقط منطق با ۱۳۳ آزمون خودکار سنجیده شده. اگر چیزی در گوشی کج یا شلوغ بود، عکس بفرستید.</li>
+<li><b>پیشرفت نواحی:</b> دیتابیس «تعداد کل مورد انتظار» برای ناحیه ندارد. پس درصد = اقلام تیک‌خورده ÷ کل اقلام فهرست همان ناحیه. تیک‌ها در شروع دوره‌ی جدید خودکار پاک نمی‌شوند؛ اگر می‌خواهید هر دوره از صفر شروع شود، باید جدا اضافه شود.</li>
+<li><b>وضعیت حضور:</b> «حاضر» = ورود ثبت‌شده، «مرخصی» = مرخصی تأییدشده امروز، «غایب» = هیچ‌کدام. وضعیت «تأخیر» اجرا نشد چون اپ ساعت شروع شیفت هر نفر را ندارد؛ و کسی که روز تعطیلش است هم «غایب» نشان داده می‌شود.</li>
+<li><b>گزارش روزانه:</b> وضعیت «در انتظار بررسی» اجرا نشد، چون اپ مفهوم «بررسی‌شدن گزارش توسط مدیر» ندارد. فقط «ارسال شده» و «ارسال نشده».</li>
+<li><b>آخرین فعالیت کاربران</b> از «سابقه تغییرات» واقعی می‌آید؛ ورود به سامانه ثبت نمی‌شود، پس نمایش داده نمی‌شود. کارهای خود مدیر هم در این فهرست نیست.</li>
+<li>در وظایف، فرم همان «عنوان» را دارد (لازم است) و «شرح وظیفه» اختیاری است؛ چون پرسنل عنوان را در کارت وظایف می‌بینند. گزینه‌ی تکرار (یک‌بار/هفتگی/ماهانه) هم مثل قبل مانده است.</li>
+<li>وظیفه‌ی «حذف‌شده» در سوابق نمایش داده نمی‌شود؛ سیستم وظیفه‌ی حذف‌شده را از لیست‌ها خارج می‌کند.</li>
+<li>در وظایف، تقویم با علامت نقطه نشان می‌دهد که آن روز وظیفه هست (با انتخاب «همه کارکنان»، یعنی برای هرکسی).</li>
+<li>تب «مالی» در منوی پایین مدیر ماند (هفت تب)، چون حذفش را نخواسته بودید.</li>
+</ul></div>
+
+<script>
+document.querySelectorAll('button.cp').forEach(function(b){b.addEventListener('click',function(){
+  var t=document.getElementById(b.dataset.t).innerText;
+  (navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(function(){b.textContent='کپی شد ✓';setTimeout(function(){b.textContent='کپی'},1500)},function(){b.textContent='کپی نشد؛ دستی انتخاب کنید'})
+})});
+</script>
+</body>
+</html>

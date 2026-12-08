@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>راهنمای نسخه ۹</title>
+<style>body{font:15px/1.9 Tahoma,sans-serif;max-width:780px;margin:auto;padding:16px;background:#F6FAF4;color:#1D2E22}h1{font-size:21px}h2{font-size:17px;margin-top:24px;border-bottom:2px solid #DBE8DD}.c{background:#fff;border:1px solid #DBE8DD;border-radius:16px;padding:10px 14px;margin:10px 0}.w{background:#FFF3E0;border-color:#F0C98A}pre{direction:ltr;text-align:left;background:#10231a;color:#d9f3e4;padding:10px;border-radius:12px;overflow:auto;font:13px/1.6 Menlo,monospace;white-space:pre-wrap}button.cp{background:#2B7A57;color:#fff;border:0;border-radius:10px;padding:3px 12px;cursor:pointer;font:inherit}code{direction:ltr;unicode-bidi:embed;background:#E3F1E8;padding:0 5px;border-radius:6px}</style></head><body>
+<h1>نسخه ۹: مالی، تاریخ آزاد، کارت کسری مسئول شیفت، فونت</h1>
+<h2>۱. نصب فونت ایران‌یکان</h2>
+<div class="c w">فایل فونت را من ندارم (ایران‌یکان مجوزی است و نمی‌توانم از اینترنت بگیرم). تا فایل‌ها را نگذارید، برنامه با فونت بعدی (فونت دستگاه) کار می‌کند و چیزی خراب نمی‌شود.</div>
+<ol>
+<li>فایل‌های وب فونت را بردارید (پوشه‌ی <code>IRANYekanWeb</code> یا <code>IRANYekanX</code>). فرمت <b>woff2</b> بهتر است (woff هم قبول است).</li>
+<li>سه وزن لازم است: معمولی (Regular)، متوسط (Medium)، ضخیم (Bold). اگر Medium ندارید، نبودنش مشکلی نیست.</li>
+<li>آن‌ها را <b>با این نام‌ها</b> کپی کنید داخل پوشه‌ی <code>pharmacy-merged/public/fonts/</code>:</li>
+</ol>
+<table border="1" cellpadding="6" style="border-collapse:collapse;direction:rtl"><tr><th>وزن</th><th>نام فایل</th></tr><tr><td>معمولی</td><td><code>iranyekan-400.woff2</code></td></tr><tr><td>متوسط</td><td><code>iranyekan-500.woff2</code></td></tr><tr><td>ضخیم</td><td><code>iranyekan-700.woff2</code></td></tr></table>
+<p>اگر فایل‌ها <code>woff</code> هستند، همین نام‌ها با پسوند <code>.woff</code> (مثلاً <code>iranyekan-400.woff</code>) کافی است. اگر نسخه‌ی شما فقط یک فایل متغیر (variable) دارد، همان را سه بار با سه نام کپی کنید.</p>
+<ol start="4"><li>روی مک: برنامه را دوباره اجرا کنید (<code>npm start</code>)، مرورگر را با <code>Cmd+Shift+R</code> تازه کنید. در Chrome: Inspect ← Network ← Font باید <code>iranyekan-400.woff2</code> با وضعیت 200 دیده شود.</li>
+<li>روی سرور: پوشه‌ی <code>fonts</code> هم داخل بسته‌ی tar باشد و مثل همیشه نصب کنید (بخش ۳). پوشه‌ی <code>public/fonts</code> کنار کد می‌ماند.</li></ol>
+<p>فونت در همه‌جا (برنامه‌ی اصلی و بخش مالی) اعمال می‌شود؛ هیچ کدی لازم نیست عوض کنید.</p>
+<h2>۲. چه چیزی عوض شده</h2>
+<div class="c"><ul>
+<li>هدر مدیر فقط نام را نشان می‌دهد (بدون «سلام»).</li>
+<li><b>تاریخ آزاد:</b> در گزارش‌ها («بازه دلخواه (از تاریخ تا تاریخ)» و «یک روز مشخص») و فرم وظایف سال، ماه و روز را خودتان انتخاب می‌کنید؛ هر سال ممکن است و تاریخ نامعتبر رد می‌شود. در بخش مالی (فروش، ثبت موجودی، چک) از قبل تاریخ شمسی تایپی بود که هر سالی می‌پذیرد.</li>
+<li><b>کارت کسری مسئول شیفت:</b> زیر هر قلم موجودی، فروش ۳ ماهه و کمبود می‌آید (مثل کارت‌های سفارش مدیر). فقط برای مسئول شیفت و فقط‌خواندنی است.</li>
+<li><b>مالی:</b> ظاهر جدید. روی هر روز تقویم: «ثبت چک»، «ثبت موجودی» و «ثبت فروش». کارت‌های سفارش کمبود را هم نشان می‌دهند. تنظیمات: فقط سقف ماهانه‌ی تکی (برای همه‌ی ماه‌ها)، حاشیه‌ی ایمنی و افق پیش‌بینی؛ تعطیلات و پشتیبان‌گیری ماند. شش مفروضات (واریز ۱۰۰٪، تأخیر ۱ روز، ۲۵ روز کاری، ساعت ۱۳، ضریب تعطیل ۰، تعطیل هفتگی جمعه) سمت سرور ثابت شده‌اند.</li>
+</ul></div>
+<h2>۳. بررسی روی مک و به‌روزرسانی سرور</h2>
+<pre id="a">cd ~/Downloads
+unzip -o pharmacy-merged.zip
+cd pharmacy-merged
+npm test
+npm start</pre><button class="cp" data-t="a">کپی</button>
+<p>چک‌لیست: مالی ← تقویم ← روی یک روز بزنید ← سه دکمه. مالی ← تنظیمات ← فیلدهای قدیمی نیستند. با مسئول شیفت وارد شوید ← کارت کسری. گزارش‌ها ← «بازه دلخواه». سپس سرور:</p>
+<pre id="b">scp pharmacy-merged.tar.gz root@45.11.187.35:/root/
+ssh root@45.11.187.35
+cp -r /var/lib/pharmacy-merged /root/data-backup-before-v9
+cd /root && tar -xzf pharmacy-merged.tar.gz && cd pharmacy-merged
+bash deploy/install.sh
+systemctl status pharmacy --no-pager</pre><button class="cp" data-t="b">کپی</button>
+<h2>۴. نکات صادقانه</h2>
+<div class="c w"><ul>
+<li>ظاهر مالی و فرم‌ها را در مرورگر موبایل دیده‌ام؛ فونت را نه (فایلش را ندارم).</li>
+<li>کارت مسئول شیفت فقط وقتی عدد دارد که فایل اکسل دو‌شیتی (موجودی و «فروش سه ماهه») در <b>مالی ← سفارش</b> بارگذاری شده باشد؛ وگرنه پیام «در دسترس نیست» می‌آید. فایل اکسل «تنظیمات» برای ارزش موجودی است و فروش ندارد.</li>
+<li>سقف‌های ماه‌به‌ماه قدیمی خوانده نمی‌شوند وقتی سقف تکی ذخیره شود؛ در اولین باز شدن تنظیمات، سقف آخرین ماه ثبت‌شده پیشنهاد می‌شود.</li>
+<li>تب «موجودی» در مالی از اول در اپ واقعی نبود؛ ثبت موجودی حالا از تقویم و داشبورد است.</li>
+</ul></div>
+<script>document.querySelectorAll('button.cp').forEach(function(b){b.onclick=function(){var t=document.getElementById(b.dataset.t).innerText;(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(function(){b.textContent='کپی شد ✓';setTimeout(function(){b.textContent='کپی'},1500)},function(){b.textContent='دستی انتخاب کنید'})}})</script></body></html>

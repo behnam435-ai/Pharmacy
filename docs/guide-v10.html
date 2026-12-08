@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>راهنمای نسخه ۱۰ و انتقال نهایی</title>
+<style>body{font:15px/1.9 Tahoma,sans-serif;max-width:780px;margin:auto;padding:16px;background:#F6FAF4;color:#1D2E22}h1{font-size:21px}h2{font-size:17px;margin-top:24px;border-bottom:2px solid #DBE8DD}h3{font-size:15px}.c{background:#fff;border:1px solid #DBE8DD;border-radius:16px;padding:10px 14px;margin:10px 0}.w{background:#FFF3E0;border-color:#F0C98A}pre{direction:ltr;text-align:left;background:#10231a;color:#d9f3e4;padding:10px;border-radius:12px;overflow:auto;font:13px/1.6 Menlo,monospace;white-space:pre-wrap}button.cp{background:#2B7A57;color:#fff;border:0;border-radius:10px;padding:3px 12px;cursor:pointer;font:inherit}code{direction:ltr;unicode-bidi:embed;background:#E3F1E8;padding:0 5px;border-radius:6px}</style></head><body>
+<h1>نسخه ۱۰ + انتقال نهایی دیتا</h1>
+<h2>چه چیزی عوض شده</h2>
+<div class="c"><ul>
+<li><b>فروش:</b> لیست روزها درست نمایش داده می‌شود؛ برچسب «فروش X روز از Y روز بازه»؛ فروش گزارش‌های قبلی خودکار بازسازی می‌شود (هر بار سرور بالا بیاید؛ فروش دستی را بازنویسی نمی‌کند).</li>
+<li><b>مدیر:</b> تنظیمات با آیکون پروفایل بالا؛ نام «بهزاد»؛ چرخ‌دنده‌ی تاریخ؛ گزارش‌ها پیش‌فرض ۷ روز؛ ویرایش گزارش صندوق قبلی فقط مدیر؛ حضور و غیاب با ویرایش/حذف/افزودن؛ وظایف با تکرار «هر روز»؛ خروجی تاریخ نزدیک؛ پیشرفت نواحی با منطق دوره.</li>
+<li><b>پرسنل:</b> تاریخ نزدیک با ثبت بالا و جدول پایین و اقدام‌های «تاریخ گذشته» / «اتمام» / تغییر تعداد؛ نقش «مسئول تبادل» (از تنظیمات ← کاربران ← کارت کاربر) با تب «اطلاعات».</li>
+</ul></div>
+<h2>انتقال نهایی امشب (۵ مرحله)</h2>
+<div class="c w">مهم: بعد از انتقال، فقط اپ جدید را استفاده کنید؛ اپ‌های قدیمی Cloudflare را ببندید یا به پرسنل بگویید باز نکنند، وگرنه داده‌ی تازه دو جا ثبت می‌شود.</div>
+<h3>۱. خروجی از Cloudflare (دو دیتابیس)</h3>
+<pre id="a1">npx wrangler login
+npx wrangler d1 list
+npx wrangler d1 export نام-دیتابیس-داروخانه --remote --output=pharmacy-db.sql
+npx wrangler d1 export نام-دیتابیس-چک‌ها --remote --output=cheques-db.sql</pre><button class="cp" data-t="a1">کپی</button>
+<p>نام دو دیتابیس را دستور دوم نشان می‌دهد. اگر دستور یا دسترسی را نمی‌دانید، در چت همان دو اپ بپرسید: «دستور دقیق خروجی گرفتن کامل از دیتابیس D1 این اپ با wrangler (فایل sql) را بده و نام دیتابیس را بگو.» دو فایل را در یک پوشه نگه دارید.</p>
+<h3>۲. وارد کردن روی مک (آزمایشی)</h3>
+<pre id="a2">cd ~/Downloads/pharmacy-merged
+cp ~/Downloads/pharmacy-db.sql ~/Downloads/cheques-db.sql .
+node tools/import-d1-sql.mjs pharmacy pharmacy-db.sql
+node tools/import-d1-sql.mjs finance cheques-db.sql</pre><button class="cp" data-t="a2">کپی</button>
+<h3>۳. رمز مدیر</h3>
+<pre id="a3">node tools/list-users.mjs
+node tools/set-password.mjs شناسه-مدیر 'رمز-جدید-۸+'</pre><button class="cp" data-t="a3">کپی</button>
+<h3>۴. تست روی مک</h3>
+<pre id="a4">npm test
+npm start</pre><button class="cp" data-t="a4">کپی</button>
+<p>در http://127.0.0.1:3000 وارد شوید. در ترمینال باید «بازسازی فروش ... روز اضافه شد» را ببینید. بررسی: مالی ← فروش ← بازه‌ی ۱ تا ۸ آذر (روزها و جمع)؛ گزارش‌ها؛ حضور و غیاب ← یک کاربر؛ تاریخ نزدیک؛ تنظیمات با آیکون پروفایل.</p>
+<h3>۵. روی سرور مجازی</h3>
+<pre id="a5">scp ~/Downloads/pharmacy-merged.tar.gz ~/Downloads/pharmacy-db.sql ~/Downloads/cheques-db.sql root@45.11.187.35:/root/
+ssh root@45.11.187.35
+cp -r /var/lib/pharmacy-merged /root/data-backup-before-final
+cd /root && tar -xzf pharmacy-merged.tar.gz && cd pharmacy-merged
+bash deploy/install.sh
+bash deploy/migrate.sh /root/pharmacy-db.sql /root/cheques-db.sql
+cd /opt/pharmacy-merged
+runuser -u pharmacy -- env DATA_DIR=/var/lib/pharmacy-merged node tools/list-users.mjs
+runuser -u pharmacy -- env DATA_DIR=/var/lib/pharmacy-merged node tools/set-password.mjs شناسه-مدیر 'رمز-جدید-۸+'
+systemctl status pharmacy --no-pager
+bash /root/pharmacy-merged/deploy/check-https.sh girnade.ir
+rm /root/pharmacy-db.sql /root/cheques-db.sql</pre><button class="cp" data-t="a5">کپی</button>
+<p>گواهی HTTPS و DNS از قبل فعال‌اند و این مراحل به آن‌ها دست نمی‌زند. <code>migrate.sh</code> داده‌ی فعلی سرور را کامل با دو فایل جایگزین می‌کند (نسخه‌ی قبلی در <code>data/backups</code> می‌ماند). پرسنل باید یک بار برنامه را ببندند و باز کنند.</p>
+<h2>نکات صادقانه</h2>
+<div class="c w"><ul>
+<li>ظاهر چرخ‌دنده، نوار پایین، صفحه‌ی فروش و تنظیمات را در مرورگر موبایل دیدم؛ همه‌ی صفحه‌های جدید را روی گوشی واقعی ندیده‌ام.</li>
+<li><b>پیشرفت نواحی:</b> دوره = هر ۱۴ روز از «شروع گردش» در تنظیمات داروخانه. مخرج = اقلام فعال (بدون تاریخ‌گذشته و اتمام) + اقلام تازه؛ صورت = اقلام مرورشده در این دوره (تیک یا تغییر تعداد) + اقلام تازه. اگر «شروع گردش» تنظیم نباشد کل زمان یک دوره است. اقلام قدیمی که تاریخ ثبت‌شان نیست با آخرین زمان به‌روزرسانی‌شان حساب می‌شوند.</li>
+<li><b>PDF:</b> دکمه‌ی PDF پنجره‌ی چاپ مرورگر را باز می‌کند؛ «ذخیره به‌صورت PDF» را انتخاب کنید (فارسی بدون فونت اضافه درست در می‌آید).</li>
+<li>حذف یک قلم تاریخ نزدیک فقط برای ثبت‌کننده‌اش است؛ همکار همان ناحیه فقط «تاریخ گذشته»، «اتمام»، تعداد و تیک را می‌تواند عوض کند.</li>
+<li>فونت ایران‌یکان: راهنمای نسخه ۹ (نام‌های <code>iranyekan-400/500/700.woff2</code> در <code>public/fonts</code>).</li>
+</ul></div>
+<script>document.querySelectorAll('button.cp').forEach(function(b){b.onclick=function(){var t=document.getElementById(b.dataset.t).innerText;(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(function(){b.textContent='کپی شد ✓';setTimeout(function(){b.textContent='کپی'},1500)},function(){b.textContent='دستی انتخاب کنید'})}})</script></body></html>

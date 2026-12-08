@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>راه‌اندازی اپ داروخانه روی VPS با دامنه‌ی .ir</title>
+<style>
+:root{
+  --bg:#f6f7f4; --card:#ffffff; --tx:#1c2321; --mut:#5d6a66; --line:#dfe4df;
+  --pr:#1f7a5c; --prt:#ffffff; --warn:#fff4e0; --warnl:#f0c36a; --ok:#e6f5ee; --okl:#9fd3b8;
+  --code:#14201c; --codet:#e9f2ee; --codeh:#223630;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#101614; --card:#18211e; --tx:#e8eeeb; --mut:#9bada6; --line:#2a3833;
+    --pr:#49b58f; --prt:#08201a; --warn:#2c2512; --warnl:#6f5a22; --ok:#12281f; --okl:#2f6a50;
+    --code:#0a0f0e; --codet:#dcebe5; --codeh:#16231f;
+  }
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.95 Tahoma,"Segoe UI","Geeza Pro","Noto Naskh Arabic",system-ui,sans-serif}
+.wrap{max-width:860px;margin:0 auto;padding:24px 16px 80px}
+h1{font-size:26px;line-height:1.5;margin:8px 0 6px}
+h2{font-size:20px;margin:0 0 8px;display:flex;gap:10px;align-items:center}
+h2 .n{flex:none;background:var(--pr);color:var(--prt);width:32px;height:32px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:16px}
+h3{font-size:16px;margin:18px 0 4px}
+p{margin:8px 0}
+.lead{color:var(--mut);margin:0 0 18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px 18px 14px;margin:16px 0}
+.toc{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 6px}
+.toc a{color:var(--tx);text-decoration:none;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:3px 12px;font-size:14px}
+.toc a:hover{border-color:var(--pr)}
+.note,.warn,.ok{border-radius:12px;padding:10px 14px;margin:12px 0;font-size:15px;border:1px solid}
+.note{background:var(--card);border-color:var(--line);color:var(--mut)}
+.warn{background:var(--warn);border-color:var(--warnl)}
+.ok{background:var(--ok);border-color:var(--okl)}
+code.i{direction:ltr;unicode-bidi:isolate;font:14px ui-monospace,Menlo,Consolas,monospace;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:1px 6px}
+.code{direction:ltr;text-align:left;margin:10px 0;border-radius:12px;overflow:hidden;background:var(--code)}
+.code .bar{display:flex;justify-content:space-between;align-items:center;background:var(--codeh);color:var(--codet);padding:6px 10px;font:12px ui-monospace,Menlo,monospace}
+.code button{font:13px Tahoma,system-ui,sans-serif;border:1px solid #3d5a50;background:transparent;color:var(--codet);border-radius:8px;padding:3px 12px;cursor:pointer}
+.code button:hover{background:#2c453c}
+.code button.done{background:var(--pr);color:var(--prt);border-color:var(--pr)}
+.code pre{margin:0;padding:12px 14px;overflow-x:auto;color:var(--codet);font:14px/1.7 ui-monospace,Menlo,Consolas,monospace;white-space:pre}
+.choice{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media (max-width:700px){.choice{grid-template-columns:1fr}}
+.choice > div{border:1px solid var(--line);border-radius:12px;padding:10px 14px 4px;background:var(--bg)}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{border-bottom:1px solid var(--line);padding:8px 6px;text-align:right;vertical-align:top}
+th{color:var(--mut);font-weight:600}
+ol,ul{padding-inline-start:22px;margin:8px 0}
+li{margin:4px 0}
+footer{color:var(--mut);font-size:13px;margin-top:30px}
+
+.fields{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:12px 0 4px}
+@media (max-width:700px){.fields{grid-template-columns:1fr}}
+.fields label{display:block;font-size:13px;color:var(--mut);margin-bottom:2px}
+.fields input{width:100%;direction:ltr;text-align:left;font:15px ui-monospace,Menlo,Consolas,monospace;padding:8px 10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--tx)}
+.fields input:focus{outline:2px solid var(--pr);border-color:var(--pr)}
+.v.ph{background:#f6d37a55;border-radius:4px;padding:0 2px}
+.steps{counter-reset:s}
+.code.rtl{direction:rtl;text-align:right}
+.code.rtl pre{white-space:pre-wrap;font-family:Tahoma,system-ui,sans-serif;font-size:14px;line-height:1.9}
+.code.rtl .bar{direction:ltr}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>راه‌اندازی اپ یکپارچه‌ی داروخانه روی VPS، همراه با دامنه‌ی .ir</h1>
+<p class="lead">این راهنما از ریست سرور تا باز شدن اپ روی <b>https://دامنه‌ی شما</b> را قدم‌به‌قدم می‌گوید. اول سه کادر زیر را پر کنید تا همه‌ی دستورهای این صفحه خودکار با اطلاعات شما عوض شوند؛ بعد هر دستور را با دکمه‌ی «کپی» بردارید.</p>
+<div class="card"><div class="fields">
+  <div><label>دامنه‌ی شما (انگلیسی، بدون http)</label><input data-k="domain" placeholder="example.ir" autocomplete="off" spellcheck="false"></div>
+  <div><label>آی‌پی سرور (از پنل)</label><input data-k="ip" placeholder="IP-SERVER" autocomplete="off" spellcheck="false"></div>
+  <div><label>نام فایل Node که دانلود کردید</label><input data-k="node" placeholder="node-v22.XX.X-linux-x64.tar.xz" autocomplete="off" spellcheck="false"></div>
+</div><p class="lead" style="margin:6px 0 0;font-size:13px">این سه مقدار فقط در مرورگر خودتان می‌ماند و جایی فرستاده نمی‌شود.</p></div>
+<div class="toc"><a href="#s0">مسیر کلی</a><a href="#s1">۱. آماده‌سازی</a><a href="#s2">۲. دسترسی DNS</a><a href="#s3">۳. پاک‌سازی سرور</a><a href="#s4">۴. VNC</a><a href="#s5">۵. SSH</a><a href="#s6">۶. نصب</a><a href="#s7">۷. گواهی SSL</a><a href="#s8">۸. داده</a><a href="#s9">۹. تست</a><a href="#s10">۱۰. نگهداری</a><a href="#s11">۱۱. مشکل‌ها</a></div>
+<section class="card" id="s0"><h2><span class="n">۰</span>مسیر کلی</h2>
+<ol>
+<li>روی کامپیوتر فایل‌ها را آماده می‌کنید (بخش ۱).</li>
+<li><b>همین اول</b> دسترسی به رکوردهای DNS را فراهم می‌کنید (بخش ۲؛ چون رکورد A و گواهی SSL هر دو به آن نیاز دارند) و رکورد A را می‌سازید. پخش‌شدن DNS زمان می‌برد، پس بقیه‌ی کارها را همزمان جلو ببرید.</li>
+<li>سرور را پاک و دوباره با اوبونتو نصب می‌کنید (بخش ۳؛ اگر پنل گزینه‌ی نصب مجدد ندارد، از پشتیبانی می‌خواهید) و با VNC فقط SSH را روشن می‌کنید (بخش ۴).</li>
+<li>از کامپیوتر با SSH فایل‌ها را می‌فرستید و اپ را نصب می‌کنید (بخش ۵ و ۶).</li>
+<li>گواهی SSL را می‌گیرید، HTTPS را فعال می‌کنید و بررسی می‌کنید گواهی درست نصب شده (بخش ۷) و داده‌ی دو اپ قدیمی را منتقل می‌کنید (بخش ۸).</li>
+<li>روی گوشی تست می‌کنید (بخش ۹).</li>
+</ol><div class="note">بدون HTTPS هم اپ بالا می‌آید، ولی موقعیت مکانی، حالت آفلاین، نصب روی صفحه‌ی اصلی و Web Push فقط با دامنه و HTTPS کار می‌کنند. دقت کنید: <b>گواهی SSL به‌تنهایی دامنه را به سرور وصل نمی‌کند.</b> بدون رکورد A، کسی با نام دامنه به سرور شما نمی‌رسد. هر دو را لازم دارید.</div></section>
+<section class="card" id="s1"><h2><span class="n">۱</span>آماده‌سازی روی کامپیوتر خودتان</h2><p>این فایل‌ها را روی کامپیوتر آماده داشته باشید (سرور شاید به سایت‌های خارجی دسترسی نداشته باشد، پس همه را از کامپیوتر خودتان می‌فرستیم):</p><ol>
+<li><b>برنامه:</b> فایل <code class="i">pharmacy-merged.tar.gz</code> که فرستاده‌ام.</li>
+<li><b>Node.js:</b> در مرورگر <code class="i">https://nodejs.org/dist/latest-v22.x/</code> را باز کنید و فایل <code class="i">node-v22.XX.X-linux-x64.tar.xz</code> را بگیرید. نام دقیقش را در کادر بالا بنویسید. (اگر سرور ARM است، <code class="i">linux-arm64</code> بگیرید؛ در بخش ۴ با <code class="i">uname -m</code> می‌فهمید.)</li>
+<li><b>Caddy</b> (برنامه‌ای که گواهی را نصب می‌کند و اپ را روی HTTPS عرضه می‌کند؛ حتی اگر گواهی را ایران‌سرور بدهد این برنامه لازم است): در <code class="i">https://caddyserver.com/download</code> سیستم‌عامل Linux و معماری همان سرور (معمولاً amd64) را انتخاب کنید و فایل را بگیرید. اگر فایل فشرده (<code class="i">.tar.gz</code>) بود، باز کنید تا فقط فایلی به نام <code class="i">caddy</code> بماند.</li>
+<li><b>داده‌ها:</b> دو فایل <code class="i">pharmacy-db.sql</code> و <code class="i">cheques-db.sql</code>.</li>
+</ol><div class="note">همه را در یک پوشه (مثلاً Downloads) بگذارید تا بعداً با <code class="i">cd</code> همان پوشه را باز کنید.</div></section>
+<section class="card" id="s2"><h2><span class="n">۲</span>دسترسی به رکوردهای DNS دامنه</h2><p>برای دو کار به ویرایش رکوردهای DNS نیاز دارید: ۱) رکورد <b>A</b> که دامنه را به آی‌پی سرور وصل می‌کند، ۲) رکورد <b>TXT</b> (یا CNAME) که مرجع صدور گواهی برای «اثبات مالکیت دامنه» می‌خواهد. پنل کنترل دامنه فعلی شما فقط «تغییر نیم‌سرور» دارد و جای ساخت رکورد ندارد. پس اول باید جایی پیدا کنید که رکورد را خودتان بسازید.</p><div class="warn">به «Child management» و «EPP code» دست نزنید. EPP code را هیچ‌جا ننویسید و نفرستید. قبل از هر تغییر در «Change DNS»، نیم‌سرورهای فعلی (ns1 تا ns4 ایران‌سرور) را یادداشت کنید تا اگر لازم شد برگردانید.</div><h3>گزینه ۱ (پیشنهادی): CDN رایگان ایران‌سرور فقط به‌عنوان پنل DNS</h3><p>من پنل CDN ایران‌سرور را از اینجا نمی‌بینم و نمی‌دانم دقیقاً چه امکاناتی دارد؛ مراحل زیر بر اساس رفتار معمول CDNها نوشته شده است:</p><ol>
+<li>CDN را برای دامنه فعال کنید و دامنه را در آن اضافه کنید.</li>
+<li>اگر خواست نیم‌سرورها را عوض کنید، در «Change DNS» دقیقاً نیم‌سرورهایی را که CDN می‌دهد بگذارید و خانه‌های اضافه را خالی کنید. این تغییر برای دامنه‌ی .ir ممکن است چند ساعت تا ۲۴ ساعت طول بکشد.</li>
+<li>در پنل DNS آن، رکورد <b>A</b> بسازید: نام <code class="i">@</code>، مقدار = آی‌پی سرور، TTL کم (مثل ۳۰۰). برای www هم اگر خواستید یک رکورد A دیگر.</li>
+<li><b>مهم:</b> اگر کنار رکورد گزینه‌ای مثل «CDN»، «پروکسی»، «ابر» یا «DNS only» هست، آن را روی حالت <b>فقط DNS (بدون CDN/پروکسی)</b> بگذارید. وقتی پروکسی روشن باشد، همه‌ی ترافیک اپ (از جمله رمزها) از سرور CDN رد می‌شود و گواهی روی سرور شما نصب نمی‌شود. این راهنما فرض می‌کند ترافیک مستقیم به سرور خودتان می‌رسد.</li>
+</ol><div class="note">اگر در پنل CDN راهی برای خاموش‌کردن CDN/پروکسی روی رکورد نبود، همین‌جا بایستید و عکس صفحه‌ی رکوردها را بفرستید. حالت «همه‌چیز از CDN رد شود» هم ممکن است، ولی ملاحظات جدا دارد (آی‌پی واقعی کاربر، کش، و اینکه گواهی روی CDN می‌ماند) و باید جداگانه بررسی شود.</div><h3>گزینه‌های دیگر</h3><ul>
+<li><b>هاست با DirectAdmin:</b> فقط اگر از قبل هاست دارید. DNS باید روی همان هاست باشد (نیم‌سرورهای هاست در Change DNS) و رکوردها را از بخش DNS Management دایرکت‌ادمین می‌سازید. خرید هاست فقط برای ویرایش DNS پیشنهاد من نیست.</li>
+<li><b>یک سرویس DNS جدا:</b> هر سرویسی که ویرایش رکورد دارد (مثل DNS آروان‌کلود یا Cloudflare فقط در حالت DNS-only). نیم‌سرورهایش را در Change DNS می‌گذارید. رایگان بودن، قوانین و دسترسی‌پذیری هر کدام را قبلش خودتان بررسی کنید؛ من نمی‌توانم از اینجا تأیید کنم.</li>
+<li><b>تیکت به ایران‌سرور:</b> می‌توانید بخواهید رکورد A را برایتان ثبت کنند. برای گواهی با TXT هم هر بار باید دوباره تیکت بزنید، پس این راه برای تمدید گواهی خوب نیست.</li>
+</ul><h3>کنترل مهم بعد از ساخت رکورد</h3><p>آی‌پی‌ای که <code class="i">dig</code> برمی‌گرداند باید <b>دقیقاً همان آی‌پی سرور مجازی شما</b> (کادر «آی‌پی سرور» بالای صفحه) باشد، نه عدد دیگری. اگر آی‌پی دیگری بود، یعنی CDN/پروکسی روی رکورد روشن است و ترافیک از CDN رد می‌شود. در پنل DNS کلید CDN/پروکسی آن رکورد (برای <code class="i">@</code> و <code class="i">www</code> هر دو) را <b>خاموش</b> کنید و دوباره بزنید.</p><h3>بررسی اینکه رکورد ثبت شد</h3><p>روی مک این را بزنید (باید آی‌پی سرور شما برگردد؛ تا وقتی خالی است صبر کنید):</p><div class="code"><div class="bar"><span>Terminal</span><button>کپی</button></div><pre>dig +short <span class="v ph" data-v="domain">example.ir</span></pre></div><p>یا در سایت <code class="i">dig.nic.ir</code>: دامنه را در Hostname بنویسید، Type را روی <b>A</b> بگذارید، تیک <b>short</b> را بزنید و Dig را بزنید. برای دیدن جواب خودِ سرور DNS (بدون منتظر ماندن برای پخش‌شدن)، «Specify myself» را بزنید و نام یکی از نیم‌سرورهای فعلی دامنه را بنویسید.</p></section>
+<section class="card" id="s3"><h2><span class="n">۳</span>پاک‌سازی سرور (نصب مجدد سیستم‌عامل)</h2><div class="warn"><b>قبلش:</b> هر چیزی که از اپ قبلیِ روی این سرور لازم دارید (داده، فایل، تنظیمات) را بردارید. بعد از این مرحله همه‌چیز روی سرور پاک می‌شود و برگشت ندارد.</div><p>اگر در پنل گزینه‌ی «نصب مجدد سیستم‌عامل» (Reinstall / Rebuild / Re-image / OS Template) را پیدا کردید، همان را بزنید: Ubuntu 24.04 LTS (64-bit) را انتخاب کنید، رمز root را یادداشت کنید و ۳ تا ۱۰ دقیقه صبر کنید.</p><h3>اگر چنین گزینه‌ای در پنل نبود: از پشتیبانی بخواهید</h3><p>این امن‌ترین راه است. من دستوری برای «پاک‌کردن همه‌چیز بدون خارج‌کردن سیستم‌عامل» نمی‌دهم: دستور عمومی و بی‌خطری برایش وجود ندارد، پاک‌کردن دیسک از داخل سیستم روشن می‌تواند سرور را از کار بیندازد و پاک‌کردن دستی اپ قبلی ممکن است چیزی باقی بگذارد. در تیکت به پشتیبانی این متن را بفرستید (آی‌پی از کادر بالا پر می‌شود):</p><div class="code rtl"><div class="bar"><span>متن تیکت</span><button>کپی</button></div><pre>سلام و وقت بخیر.
+لطفاً سرور مجازی من با آی‌پی <span class="v ph" data-v="ip">IP-SERVER</span> را از ابتدا با سیستم‌عامل Ubuntu 24.04 LTS (64-bit) نصب مجدد (Reinstall) کنید.
+تمام اطلاعات فعلی سرور پاک شود؛ از آن‌ها پشتیبان گرفته‌ام.
+لطفاً رمز root جدید را اعلام کنید و مطمئن شوید پورت‌های ۲۲ (SSH)، ۸۰ و ۴۴۳ روی سرور و فایروال شما باز است.
+اگر پنل VNC/کنسول برای این سرور فعال است، لطفاً دسترسی آن را هم حفظ کنید.
+با تشکر</pre></div><h3>اگر نمی‌خواهید نصب مجدد کنید (فقط وقتی اپ قبلی دیگر لازم نیست)</h3><p>می‌شود بدون پاک‌کردن سیستم‌عامل، اپ جدید را کنار چیزهای قبلی نصب کرد. مشکل فقط این است که اپ قبلی ممکن است پورت ۸۰ یا ۴۴۳ را گرفته باشد و با اپ جدید تداخل کند. من نمی‌دانم اپ قبلی با چه ابزاری بالا آمده، پس <b>چیزی را حذف نکنید</b>. اول فقط ببینید چه چیزی روی سرور اجراست. این دستورها فقط نمایش می‌دهند و چیزی را تغییر نمی‌دهند (در VNC یا SSH):</p><div class="code"><div class="bar"><span>سرور (فقط نمایش)</span><button>کپی</button></div><pre>ss -tlnp
+systemctl list-units --type=service --state=running --no-pager
+docker ps</pre></div><p>خروجی را برایم بفرستید تا دقیق بگویم چه چیزی را متوقف کنیم و چه چیزی را دست نزنیم. اگر <code class="i">docker</code> نصب نبود، خطای <code class="i">command not found</code> طبیعی است.</p></section>
+<section class="card" id="s4"><h2><span class="n">۴</span>اولین ورود با VNC</h2><ol>
+<li>در پنل، <b>VNC / کنسول</b> را باز کنید.</li>
+<li>اگر صفحه‌ی ورود دیدید، <code class="i">root</code> و بعد رمز را تایپ کنید (موقع تایپ رمز چیزی نشان داده نمی‌شود، طبیعی است).</li>
+<li>زبان صفحه‌کلید را روی <b>انگلیسی</b> بگذارید. کپی/پیست در VNC معمولاً کار نمی‌کند؛ برای همین بقیه‌ی کارها را با SSH از کامپیوتر انجام می‌دهیم و اینجا فقط دستورهای کوتاه می‌زنیم.</li>
+</ol><p>این سه دستور را (یکی‌یکی) بزنید:</p><div class="code"><div class="bar"><span>VNC</span><button>کپی</button></div><pre>ip -4 addr
+uname -m
+systemctl status ssh</pre></div><p>در خروجی اول آی‌پی سرور را ببینید. اگر خروجی صفحه‌صفحه شد، حرف <code class="i">q</code> را بزنید تا بسته شود. در دستور سوم باید <code class="i">active (running)</code> ببینید. اگر نه، بزنید: <code class="i">apt-get update &amp;&amp; apt-get install -y openssh-server</code></p></section>
+<section class="card" id="s5"><h2><span class="n">۵</span>وصل‌شدن با SSH و فرستادن فایل‌ها</h2><p>در <b>ویندوز</b> از PowerShell و در <b>مک</b> از Terminal استفاده کنید:</p><div class="code"><div class="bar"><span>Terminal</span><button>کپی</button></div><pre>ssh root@<span class="v ph" data-v="ip">IP-SERVER</span></pre></div><p>اگر پرسید <code class="i">Are you sure...</code> بنویسید <code class="i">yes</code>. اگر نوشت <code class="i">Permission denied</code>، در VNC این سه دستور را بزنید و دوباره امتحان کنید:</p><div class="code"><div class="bar"><span>VNC</span><button>کپی</button></div><pre>echo "PermitRootLogin yes" &gt; /etc/ssh/sshd_config.d/99-root.conf
+echo "PasswordAuthentication yes" &gt;&gt; /etc/ssh/sshd_config.d/99-root.conf
+systemctl restart ssh</pre></div><p>بعد با <code class="i">exit</code> از SSH بیرون بیایید. روی <b>کامپیوتر خودتان</b> (نه داخل SSH) به پوشه‌ی فایل‌ها بروید و بفرستید. (نام فایل Node و آی‌پی از کادرهای بالا پر می‌شود؛ مسیر پوشه را خودتان عوض کنید.)</p><div class="code"><div class="bar"><span>Terminal</span><button>کپی</button></div><pre>cd ~/Downloads
+scp pharmacy-merged.tar.gz <span class="v ph" data-v="node">node-v22.XX.X-linux-x64.tar.xz</span> caddy pharmacy-db.sql cheques-db.sql root@<span class="v ph" data-v="ip">IP-SERVER</span>:/root/</pre></div><div class="note">اگر فایل Caddy را با نام دیگری گرفته‌اید، همان نام را بنویسید. در ویندوز اگر مسیر Downloads فرق دارد، با <code class="i">cd</code> درست کنید.</div></section>
+<section class="card" id="s6"><h2><span class="n">۶</span>نصب اپ روی سرور (فعلاً روی HTTP)</h2><p>دوباره <code class="i">ssh root@</code>آی‌پی بزنید و:</p><div class="code"><div class="bar"><span>Terminal</span><button>کپی</button></div><pre>cd /root
+tar -xzf pharmacy-merged.tar.gz
+cd pharmacy-merged
+bash deploy/install.sh /root/<span class="v ph" data-v="node">node-v22.XX.X-linux-x64.tar.xz</span></pre></div><p>در پایان باید <code class="i">اپ بالا است ✓</code> و یک آدرس ببینید. اگر پنل سرور فایروال دارد، پورت‌های <b>۸۰</b> و <b>۴۴۳</b> را همان‌جا باز کنید.</p></section>
+<section class="card" id="s7"><h2><span class="n">۷</span>گواهی SSL و فعال‌سازی HTTPS</h2><p>اینجا سه راه برای گرفتن گواهی هست. <b>راه ۱ و ۲</b> به رکورد TXT نیاز دارند (بخش ۲ را انجام داده باشید). <b>راه ۳</b> فقط به رکورد A نیاز دارد ولی به دسترسی از بیرون به سرور وابسته است. هر راه که انجام دادید، آخرش «بررسی نهایی» همین بخش را بزنید.</p><div class="warn">کلید خصوصی (فایل <code class="i">.key</code> یا <code class="i">privkey.pem</code>) را برای هیچ‌کس نفرستید، از جمله برای من. فقط روی کامپیوتر خودتان و سرور خودتان باشد.</div><h3>راه ۱: گواهی رایگان ایران‌سرور</h3><p>ایران‌سرور هنگام درخواست، یک رکورد (معمولاً TXT یا CNAME) با نام و مقدار مشخص می‌دهد. همان را <b>دقیقاً</b> در پنل DNS بسازید (نوع، نام، مقدار)، TTL را کم بگذارید و در پنل آن‌ها «تأیید» را بزنید. اگر پنل DNS خودش نام دامنه را به آخر «نام» اضافه می‌کند، فقط بخش اولِ نام را بنویسید (مثلاً <code class="i">_acme-challenge</code>). تا ثبت‌شدن رکورد را اینجا ببینید (نام رکورد را با همانی که ایران‌سرور داده عوض کنید):</p><div class="code"><div class="bar"><span>Terminal</span><button>کپی</button></div><pre>dig +short TXT _acme-challenge.<span class="v ph" data-v="domain">example.ir</span></pre></div><p>بعد از صدور، فایل‌هایی که باید بگیرید: گواهی، <b>کلید خصوصی</b> و زنجیره‌ی گواهی (ca-bundle). چون سرور شما بدون کنترل‌پنل است، نصب خودکار آن‌ها برای شما معنی ندارد. باید فایل بدهند. اگر کلید خصوصی ندادند، از این راه نمی‌شود و راه ۲ را بروید.</p><p><b>الف) آیا این گواهی کافی است؟</b> باید همه‌ی اینها درست باشد: برای همین دامنه (و اگر www را می‌خواهید، برای www هم) صادر شده؛ هر سه فایل را دارید؛ خودامضا نیست؛ و تاریخ پایانش را می‌دانید.</p><p><b>ب) فایل‌ها را قبل از فرستادن بررسی کنید.</b> روی مک، در پوشه‌ی فایل‌ها (نام‌ها را با نام واقعی عوض کنید؛ فرض کرده‌ام <code class="i">domain.crt</code>، <code class="i">domain.key</code> و <code class="i">ca-bundle.crt</code> هستند). گواهی دامنه باید <b>اول</b> بیاید. اگر یک فایل fullchain داده‌اند، همان را <code class="i">fullchain.pem</code> بنامید و خط اول را رد کنید:</p><div class="code"><div class="bar"><span>Terminal</span><button>کپی</button></div><pre>cd ~/Downloads
+cat domain.crt ca-bundle.crt &gt; fullchain.pem
+cp domain.key privkey.pem</pre></div><p>مشخصات گواهی: باید دامنه‌ی شما، مرجع صادرکننده و تاریخ پایان درست باشد و در خط آخر نام دامنه (و www) دیده شود:</p><div class="code"><div class="bar"><span>Terminal</span><button>کپی</button></div><pre>openssl x509 -in fullchain.pem -noout -subject -issuer -dates
+openssl x509 -in fullchain.pem -noout -text | grep -A1 "Subject Alternative Name"</pre></div><p>کلید باید به همین گواهی تعلق داشته باشد. دو خط خروجی (عدد بعد از <code class="i">MD5</code>) باید <b>دقیقاً یکی</b> باشند؛ اگر نبود، فایل‌ها به هم نمی‌خورند:</p><div class="code"><div class="bar"><span>Terminal</span><button>کپی</button></div><pre>openssl x509 -in fullchain.pem -noout -pubkey | openssl md5
+openssl pkey -in privkey.pem -pubout | openssl md5</pre></div><p><b>ج) بفرستید و نصب کنید.</b> روی کامپیوتر خودتان:</p><div class="code"><div class="bar"><span>Terminal</span><button>کپی</button></div><pre>cd ~/Downloads
+scp fullchain.pem privkey.pem root@<span class="v ph" data-v="ip">IP-SERVER</span>:/root/</pre></div><p>روی سرور (با ssh):</p><div class="code"><div class="bar"><span>سرور</span><button>کپی</button></div><pre>cd /root/pharmacy-merged
+bash deploy/enable-https.sh <span class="v ph" data-v="domain">example.ir</span> --caddy /root/caddy --cert /root/fullchain.pem --key /root/privkey.pem</pre></div><p>اگر <b>www</b> را هم در گواهی دارید و می‌خواهید کار کند، ته دستور <code class="i">--www</code> اضافه کنید. اگر رکورد A هنوز ثبت نشده، اسکریپت فقط هشدار می‌دهد و نصب انجام می‌شود.</p><h3>راه ۲: گواهی رایگان Let’s Encrypt که خودتان روی مک می‌گیرید</h3><p>اگر ایران‌سرور فایل نداد یا فرایندش سخت بود. با اثبات مالکیت از طریق رکورد TXT انجام می‌شود، پس به رسیدن دسترسی از بیرون به سرور وابسته نیست. اتصال مک شما به Let’s Encrypt باید ممکن باشد؛ از اینجا نمی‌توانم آن را تضمین کنم. یک بار certbot را نصب کنید:</p><div class="code"><div class="bar"><span>Terminal</span><button>کپی</button></div><pre>brew install certbot</pre></div><p>گواهی را بخواهید (برای www هم <code class="i">-d www.</code>دامنه را اضافه کنید):</p><div class="code"><div class="bar"><span>Terminal</span><button>کپی</button></div><pre>sudo certbot certonly --manual --preferred-challenges dns -d <span class="v ph" data-v="domain">example.ir</span></pre></div><p>certbot ایمیل می‌خواهد و بعد یک رکورد <b>TXT</b> با نام <code class="i">_acme-challenge.</code>دامنه و یک مقدار نشان می‌دهد. همان را در پنل DNS بسازید، ۲ تا ۵ دقیقه صبر کنید، با دستور بالا (<code class="i">dig +short TXT</code>) ببینید ثبت شده و بعد در certbot Enter بزنید. سپس فایل‌ها را بردارید و برای سرور بفرستید:</p><div class="code"><div class="bar"><span>Terminal</span><button>کپی</button></div><pre>sudo cp /etc/letsencrypt/live/<span class="v ph" data-v="domain">example.ir</span>/fullchain.pem ~/Downloads/fullchain.pem
+sudo cp /etc/letsencrypt/live/<span class="v ph" data-v="domain">example.ir</span>/privkey.pem ~/Downloads/privkey.pem
+sudo chown $USER ~/Downloads/fullchain.pem ~/Downloads/privkey.pem
+cd ~/Downloads
+scp fullchain.pem privkey.pem root@<span class="v ph" data-v="ip">IP-SERVER</span>:/root/</pre></div><p>بعد روی سرور همان دستور «ج» راه ۱ را بزنید. این گواهی ۹۰ روز اعتبار دارد؛ حدود هر ۶۰ روز دوباره انجام دهید.</p><h3>راه ۳: گواهی خودکار Caddy</h3><p>شرط: رکورد A ثبت شده باشد و سرورهای Let’s Encrypt (خارج از ایران) از بیرون به پورت‌های ۸۰ و ۴۴۳ سرور شما برسند. از ایران این همیشه تضمین نیست و از اینجا نمی‌توانم بگویم برای سرور شما کار می‌کند یا نه. روی سرور:</p><div class="code"><div class="bar"><span>سرور</span><button>کپی</button></div><pre>cd /root/pharmacy-merged
+bash deploy/enable-https.sh <span class="v ph" data-v="domain">example.ir</span> --caddy /root/caddy</pre></div><p>اگر خطای گرفتن گواهی داد، این را بزنید و خروجی را بفرستید (یا به راه ۱ یا ۲ بروید):</p><div class="code"><div class="bar"><span>سرور</span><button>کپی</button></div><pre>journalctl -u caddy -n 40 --no-pager</pre></div><h3>بررسی نهایی: گواهی درست صادر و نصب شده؟</h3><p>بعد از هر سه راه، روی <b>مک</b> این را بزنید. این اسکریپت دامنه، پورت، صادرشدن گواهی برای همین دامنه، تاریخ پایان، معتبر بودن از دید مرورگر و جواب‌دادن اپ را بررسی می‌کند (روی مک چیزی لازم نیست نصب شود):</p><div class="code"><div class="bar"><span>Terminal</span><button>کپی</button></div><pre>cd ~/pharmacy-merged
+bash deploy/check-https.sh <span class="v ph" data-v="domain">example.ir</span></pre></div><div class="ok">اگر همه‌ی خط‌ها <b>✓</b> بودند و آخرش «همه‌چیز درست است ✓» آمد، گواهی درست است. بعد در مرورگر گوشی <code class="i">https://دامنه</code> را باز کنید و قفل کنار آدرس را ببینید.</div><table><thead><tr><th>نشانه</th><th>کار</th></tr></thead><tbody><tr><td>✗ DNS: دامنه هنوز به هیچ آی‌پی اشاره نمی‌کند</td><td>رکورد A هنوز ثبت نشده یا پخش نشده (بخش ۲).</td></tr><tr><td>✗ اتصال TLS برقرار نشد</td><td>فایروال پنل سرور (پورت ۴۴۳) را باز کنید و روی سرور <code class="i">systemctl status caddy</code> را ببینید. اگر رکورد A روی CDN با پروکسی روشن است، آن را روی «فقط DNS» بگذارید.</td></tr><tr><td>✗ نام دامنه در گواهی نیست</td><td>گواهی برای دامنه‌ی دیگری یا فقط برای www/بدون www است. گواهی درست بگیرید.</td></tr><tr><td>✗ گواهی «خودامضا» است یا مرورگر قبول نمی‌کند</td><td>گواهی از مرجع معتبر نیست یا زنجیره (ca-bundle) ناقص است. fullchain را دوباره بسازید (گواهی دامنه اول، بعد ca-bundle) و مرحله‌ی ج را تکرار کنید.</td></tr><tr><td>✗ گواهی منقضی شده</td><td>گواهی جدید بگیرید و ب و ج را تکرار کنید.</td></tr><tr><td>! کمتر از ۳۰ روز مانده</td><td>زمان تمدید است (بخش ۱۰).</td></tr></tbody></table></section>
+<section class="card" id="s8"><h2><span class="n">۸</span>انتقال داده‌ی دو اپ قدیمی</h2><div class="code"><div class="bar"><span>Terminal</span><button>کپی</button></div><pre>cd /root/pharmacy-merged
+bash deploy/migrate.sh /root/pharmacy-db.sql /root/cheques-db.sql</pre></div><p>در پایان جدول تعداد رکوردها می‌آید. برای فایل‌های امروز باید برای «داروخانه من» <b>۲۷۹ سند</b> و <b>۴ کاربر</b> و برای مالی <b>۳۲ چک</b> باشد. بعد در مرورگر <code class="i">https://</code>دامنه را باز کنید و با همان نام کاربری و رمز قبلی وارد شوید. اپ‌های قدیمی دست‌نخورده می‌مانند.</p><p>بعد از اطمینان، فایل‌های داده را از سرور پاک کنید (هش رمز کاربران داخلشان است):</p><div class="code"><div class="bar"><span>Terminal</span><button>کپی</button></div><pre>rm /root/pharmacy-db.sql /root/cheques-db.sql</pre></div><div class="note">این بخش به بخش ۷ (HTTPS) وابسته نیست. تا قبل از فعال‌شدن HTTPS اپ روی <code class="i">http://آی‌پی</code> باز می‌شود و می‌توانید داده را منتقل کنید.</div><h3>اگر رمز یادتان نیست یا کسی وارد نمی‌شود</h3><p>رمزها به‌صورت رمزنگاری‌شده (هش) ذخیره می‌شوند و قابل بازیابی نیستند؛ فقط می‌شود رمز جدید گذاشت. ابتدا رمز <b>مدیر</b> را روی سرور عوض کنید (رمز را داخل کوتیشن تکی، با حروف و عدد انگلیسی و حداقل ۸ کاراکتر بنویسید):</p><div class="code"><div class="bar"><span>سرور</span><button>کپی</button></div><pre>cd /opt/pharmacy-merged
+DATA_DIR=/var/lib/pharmacy-merged runuser -u pharmacy -- node tools/set-password.mjs admin 'NewPass12345'</pre></div><p>باید <code class="i">رمز عوض شد.</code> ببینید. اگر نوشت <code class="i">کاربری با این شناسه پیدا نشد</code>، شناسه‌ی کاربران را ببینید و شناسه‌ی درست را بنویسید:</p><div class="code"><div class="bar"><span>سرور</span><button>کپی</button></div><pre>DATA_DIR=/var/lib/pharmacy-merged runuser -u pharmacy -- node -e "const {DatabaseSync}=require('node:sqlite');console.log(new DatabaseSync('/var/lib/pharmacy-merged/pharmacy.db').prepare('select id,name,role from users').all())"</pre></div><p>اگر خطای دسترسی (permission/readonly) داد، مالکیت پوشه‌ی داده را درست کنید و دوباره امتحان کنید:</p><div class="code"><div class="bar"><span>سرور</span><button>کپی</button></div><pre>chown -R pharmacy: /var/lib/pharmacy-merged</pre></div><p>بعد با مدیر وارد شوید. رمز بقیه را از داخل اپ عوض کنید: تب «کاربران» ← کنار هر کاربر «رمز جدید». هر کاربر بعداً خودش هم می‌تواند از «تغییر رمز» داخل اپ رمزش را عوض کند. (یا همان دستور بالا را به‌جای <code class="i">admin</code> با شناسه‌ی هر کاربر بزنید.)</p><p>اگر بعد از چند بار رمز اشتباه نوشت «تلاش‌های ناموفق زیاد بود»، یا چند دقیقه صبر کنید یا قفل را پاک کنید:</p><div class="code"><div class="bar"><span>سرور</span><button>کپی</button></div><pre>DATA_DIR=/var/lib/pharmacy-merged runuser -u pharmacy -- node -e "const {DatabaseSync}=require('node:sqlite');new DatabaseSync('/var/lib/pharmacy-merged/pharmacy.db').exec('DELETE FROM fails')"</pre></div></section>
+<section class="card" id="s9"><h2><span class="n">۹</span>تست روی گوشی (حالا همه‌ی قابلیت‌ها)</h2><ol>
+<li>روی گوشی <code class="i">https://دامنه</code> را باز کنید و وارد شوید.</li>
+<li><b>نصب روی صفحه‌ی اصلی:</b> آیفون: Share ← Add to Home Screen. اندروید (Chrome): منو ← Install app.</li>
+<li><b>حضور و غیاب:</b> «ورود» را بزنید و اجازه‌ی موقعیت مکانی بدهید.</li>
+<li><b>اعلان پوش:</b> بالای صفحه آیکن زنگ را بزنید ← «فعال‌سازی اعلان روی این دستگاه» ← اجازه بدهید. بعد با حساب مدیر یک وظیفه برای همین کاربر بسازید؛ باید اعلان روی گوشی بیاید. (آیفون: فقط روی برنامه‌ای که به صفحه‌ی اصلی اضافه شده و iOS 16.4 یا بالاتر.)</li>
+<li>حالت آفلاین: اینترنت گوشی را قطع کنید، یک کسری یا تاریخ نزدیک ثبت کنید، بعد وصل کنید و «ثبت و ارسال» را بزنید.</li>
+<li>مدیر تب «مالی» را ببیند و غیرمدیر نبیند؛ گزارش شبانه‌ی مسئول شیفت، فروش همان روز را در مالی ← فروش بسازد.</li>
+</ol><div class="note">اگر اعلان پوش روی گوشی نرسید، به معنی خراب‌بودن اپ نیست: پیام از سرویس خود مرورگر (مثل FCM گوگل) عبور می‌کند و ممکن است از سرور ایران یا روی شبکه‌ی شما محدود باشد. اعلان درون‌برنامه همچنان کار می‌کند. نتیجه‌ی تست را بگویید تا بررسی کنیم.</div></section>
+<section class="card" id="s10"><h2><span class="n">۱۰</span>نگهداری</h2><h3>لاگ و ری‌استارت</h3><div class="code"><div class="bar"><span>سرور</span><button>کپی</button></div><pre>journalctl -u pharmacy -n 50 --no-pager
+systemctl restart pharmacy</pre></div><h3>به‌روزرسانی برنامه</h3><p>نسخه‌ی جدید <code class="i">pharmacy-merged.tar.gz</code> را با scp بفرستید و:</p><div class="code"><div class="bar"><span>سرور</span><button>کپی</button></div><pre>cd /root
+tar -xzf pharmacy-merged.tar.gz
+cd pharmacy-merged
+bash deploy/install.sh</pre></div><p>داده‌ها و تنظیمات HTTPS دست نمی‌خورد.</p><h3>پشتیبان</h3><p>هر شب خودکار در <code class="i">/var/lib/pharmacy-merged/backups</code> ذخیره می‌شود (۱۴ نسخه‌ی آخر). هر چند وقت یک بار یک نسخه را به کامپیوتر خودتان بیاورید (روی کامپیوتر خودتان):</p><div class="code"><div class="bar"><span>Terminal</span><button>کپی</button></div><pre>scp -r root@<span class="v ph" data-v="ip">IP-SERVER</span>:/var/lib/pharmacy-merged/backups ~/Downloads/pharmacy-backups</pre></div><h3>بازنشانی رمز یک کاربر</h3><div class="code"><div class="bar"><span>سرور</span><button>کپی</button></div><pre>cd /opt/pharmacy-merged
+DATA_DIR=/var/lib/pharmacy-merged runuser -u pharmacy -- node tools/set-password.mjs admin "NewPassword123"</pre></div><h3>انتقال نهایی (بعد از تست)</h3><p>دوباره از دو اپ قدیمی خروجی بگیرید، با scp بفرستید و <code class="i">bash deploy/migrate.sh</code> را بزنید. همه‌ی داده‌ی آزمایشی اپ جدید با داده‌ی قدیمی جایگزین می‌شود و یک نسخه‌ی قبلی در <code class="i">backups</code> می‌ماند.</p><h3>تمدید گواهی</h3><p>تاریخ پایان گواهی را یادداشت کنید و یک یادآور در تقویم بگذارید. حدود ۳۰ روز قبل از پایان، از ایران‌سرور گواهی جدید بگیرید و بخش ۷ (ب تا ج و بررسی نهایی) را دوباره انجام دهید؛ اسکریپت چندبار اجرا شدن را تحمل می‌کند و گواهی جدید را جایگزین می‌کند. اگر HTTPS را از «راه ۳» (خودکار) گرفتید، Caddy خودش تمدید می‌کند.</p><h3>فونت IBM Plex</h3><p>روی سرور <code class="i">bash /opt/pharmacy-merged/tools/fonts.sh</code> (به اینترنت و npm نیاز دارد؛ اگر بسته بود، روی کامپیوتری که Node دارد اجرا کنید و پوشه‌ی <code class="i">public/fonts</code> را بفرستید). بعد در <code class="i">public/sw.js</code> شماره‌ی VERSION را یکی زیاد کنید.</p></section>
+<section class="card" id="s11"><h2><span class="n">۱۱</span>اگر مشکلی پیش آمد</h2><table><thead><tr><th>نشانه</th><th>کار</th></tr></thead><tbody><tr><td><code class="i">dig +short <span class="v ph" data-v="domain">example.ir</span></code> خالی است یا آی‌پی دیگری می‌دهد</td><td>رکورد A هنوز ثبت نشده یا پخش نشده (بخش ۲). اگر تازه نیم‌سرور را عوض کرده‌اید، تا ۲۴ ساعت طبیعی است.</td></tr><tr><td>اسکریپت HTTPS می‌گوید آی‌پی دامنه با سرور یکی نیست</td><td>آی‌پی ثبت‌شده را با آی‌پی سرور در پنل مقایسه کنید و اگر اشتباه بود از ایران‌سرور اصلاح بخواهید. اگر آی‌پی عمومی سرور با آی‌پی داخلی فرق دارد (NAT) و دامنه به آی‌پی عمومی درست اشاره می‌کند، دستور را با <code class="i">--skip-dns-check</code> بزنید.</td></tr><tr><td>HTTPS جواب نمی‌دهد</td><td>اول بررسی نهایی بخش ۷ (check-https.sh) را بزنید؛ پیام آن علت را می‌گوید. اگر راه ۳ (خودکار) جواب نداد، راه ۱ یا ۲ را بروید.</td></tr><tr><td>دامنه باز نمی‌شود ولی <code class="i">http://IP</code> قبلاً باز می‌شد</td><td>بعد از HTTPS، اپ فقط پشت Caddy است. فایروال پنل را برای پورت‌های ۸۰ و ۴۴۳ بررسی کنید و <code class="i">systemctl status caddy</code> را ببینید.</td></tr><tr><td>اخطار «Not secure» یا خطای گواهی در مرورگر</td><td>گواهی نامعتبر یا دامنه‌ی اشتباه است. با <code class="i">https://</code> و همان دامنه‌ای که گواهی برایش گرفته شد وارد شوید (www و بدون www دو آدرس جدا هستند).</td></tr><tr><td>صفحه باز می‌شود ولی ورود نمی‌شود</td><td>رمز را با «بازنشانی رمز» عوض کنید. بعد از چند بار تلاش ناموفق، ورود چند دقیقه قفل می‌شود.</td></tr><tr><td>تغییرات جدید دیده نمی‌شود</td><td>مرورگر نسخه‌ی قدیمی را نگه داشته. صفحه را کامل دوباره بارگذاری کنید (در مک ⌘ + Shift + R).</td></tr><tr><td>هنگام ssh: WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED</td><td>بعد از نصب مجدد سیستم‌عامل طبیعی است، چون سرور کلید جدید ساخته. ولی قبل از ادامه مطمئن شوید: در VNC بزنید <code class="i">ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub</code> و عدد SHA256 آن را با عددی که در هشدار آمده مقایسه کنید. اگر یکی بود، روی مک بزنید <code class="i">ssh-keygen -R {{ip}}</code> و دوباره ssh کنید و yes بنویسید. اگر یکی نبود، ادامه ندهید و رمز را وارد نکنید.</td></tr><tr><td>هشدار SQLite is an experimental feature</td><td>مشکلی نیست؛ هشدار معمولی Node است.</td></tr></tbody></table></section>
+<footer>اسکریپت‌ها (install.sh، migrate.sh، enable-https.sh و check-https.sh) با ساختگی‌سازی systemctl در محیط آزمایشی اجرا شده‌اند، ولی روی سرور واقعی اوبونتو و دامنه‌ی شما هنوز نه. هر خطایی دیدید، متن کامل آن را بفرستید.</footer>
+</div>
+<script>
+(function () {
+  function legacyCopy(text) {
+    var ta = document.createElement('textarea');
+    ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    var ok = false;
+    try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+    document.body.removeChild(ta);
+    return ok;
+  }
+  function flash(btn, ok) {
+    var old = btn.getAttribute('data-label') || btn.textContent;
+    btn.setAttribute('data-label', old);
+    btn.textContent = ok ? 'کپی شد ✓' : 'کپی نشد؛ دستی انتخاب کنید';
+    btn.classList.toggle('done', ok);
+    setTimeout(function () { btn.textContent = old; btn.classList.remove('done'); }, 1800);
+  }
+  var boxes = document.querySelectorAll('.code');
+  for (var i = 0; i < boxes.length; i++) {
+    (function (box) {
+      var btn = box.querySelector('button'), pre = box.querySelector('pre');
+      if (!btn || !pre) return;
+      btn.addEventListener('click', function () {
+        var text = pre.textContent.replace(/\s+$/, '');
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(function () { flash(btn, true); }, function () { flash(btn, legacyCopy(text)); });
+        } else { flash(btn, legacyCopy(text)); }
+      });
+    })(boxes[i]);
+  }
+})();
+
+(function () {
+  var defs = {domain: 'example.ir', ip: 'IP-SERVER', node: 'node-v22.XX.X-linux-x64.tar.xz'};
+  var ins = document.querySelectorAll('.fields input');
+  function apply() {
+    var vals = {};
+    for (var i = 0; i < ins.length; i++) { vals[ins[i].getAttribute('data-k')] = ins[i].value.trim(); }
+    var spans = document.querySelectorAll('.v');
+    for (var j = 0; j < spans.length; j++) {
+      var k = spans[j].getAttribute('data-v'), v = vals[k];
+      spans[j].textContent = v || defs[k];
+      spans[j].classList.toggle('ph', !v);
+    }
+  }
+  for (var i = 0; i < ins.length; i++) {
+    (function (inp) {
+      try { var saved = localStorage.getItem('pharm_' + inp.getAttribute('data-k')); if (saved) inp.value = saved; } catch (e) {}
+      inp.addEventListener('input', function () { try { localStorage.setItem('pharm_' + inp.getAttribute('data-k'), inp.value.trim()); } catch (e) {} apply(); });
+    })(ins[i]);
+  }
+  apply();
+})();
+</script>
+</body>
+</html>

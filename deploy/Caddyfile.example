@@ -1,0 +1,5 @@
+# جای your-domain.ir دامنهٔ خودتان را بگذارید؛ Caddy گواهی HTTPS را خودکار می‌گیرد.
+your-domain.ir {
+    encode gzip
+    reverse_proxy 127.0.0.1:3000
+}

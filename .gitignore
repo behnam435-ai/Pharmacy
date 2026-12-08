@@ -1,0 +1,5 @@
+data/
+*.sql
+!db/**/*.sql
+node_modules/
+staff-passwords.txt

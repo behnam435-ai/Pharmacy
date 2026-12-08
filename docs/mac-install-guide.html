@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>راهنمای نصب اپ یکپارچه‌ی داروخانه روی مک</title>
+<style>
+:root{
+  --bg:#f6f7f4; --card:#ffffff; --tx:#1c2321; --mut:#5d6a66; --line:#dfe4df;
+  --pr:#1f7a5c; --prt:#ffffff; --warn:#fff4e0; --warnl:#f0c36a; --ok:#e6f5ee; --okl:#9fd3b8;
+  --code:#14201c; --codet:#e9f2ee; --codeh:#223630;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#101614; --card:#18211e; --tx:#e8eeeb; --mut:#9bada6; --line:#2a3833;
+    --pr:#49b58f; --prt:#08201a; --warn:#2c2512; --warnl:#6f5a22; --ok:#12281f; --okl:#2f6a50;
+    --code:#0a0f0e; --codet:#dcebe5; --codeh:#16231f;
+  }
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.95 Tahoma,"Segoe UI","Geeza Pro","Noto Naskh Arabic",system-ui,sans-serif}
+.wrap{max-width:860px;margin:0 auto;padding:24px 16px 80px}
+h1{font-size:26px;line-height:1.5;margin:8px 0 6px}
+h2{font-size:20px;margin:0 0 8px;display:flex;gap:10px;align-items:center}
+h2 .n{flex:none;background:var(--pr);color:var(--prt);width:32px;height:32px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;font-size:16px}
+h3{font-size:16px;margin:18px 0 4px}
+p{margin:8px 0}
+.lead{color:var(--mut);margin:0 0 18px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:18px 18px 14px;margin:16px 0}
+.toc{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 6px}
+.toc a{color:var(--tx);text-decoration:none;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:3px 12px;font-size:14px}
+.toc a:hover{border-color:var(--pr)}
+.note,.warn,.ok{border-radius:12px;padding:10px 14px;margin:12px 0;font-size:15px;border:1px solid}
+.note{background:var(--card);border-color:var(--line);color:var(--mut)}
+.warn{background:var(--warn);border-color:var(--warnl)}
+.ok{background:var(--ok);border-color:var(--okl)}
+code.i{direction:ltr;unicode-bidi:isolate;font:14px ui-monospace,Menlo,Consolas,monospace;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:1px 6px}
+.code{direction:ltr;text-align:left;margin:10px 0;border-radius:12px;overflow:hidden;background:var(--code)}
+.code .bar{display:flex;justify-content:space-between;align-items:center;background:var(--codeh);color:var(--codet);padding:6px 10px;font:12px ui-monospace,Menlo,monospace}
+.code button{font:13px Tahoma,system-ui,sans-serif;border:1px solid #3d5a50;background:transparent;color:var(--codet);border-radius:8px;padding:3px 12px;cursor:pointer}
+.code button:hover{background:#2c453c}
+.code button.done{background:var(--pr);color:var(--prt);border-color:var(--pr)}
+.code pre{margin:0;padding:12px 14px;overflow-x:auto;color:var(--codet);font:14px/1.7 ui-monospace,Menlo,Consolas,monospace;white-space:pre}
+.choice{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media (max-width:700px){.choice{grid-template-columns:1fr}}
+.choice > div{border:1px solid var(--line);border-radius:12px;padding:10px 14px 4px;background:var(--bg)}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{border-bottom:1px solid var(--line);padding:8px 6px;text-align:right;vertical-align:top}
+th{color:var(--mut);font-weight:600}
+ol,ul{padding-inline-start:22px;margin:8px 0}
+li{margin:4px 0}
+footer{color:var(--mut);font-size:13px;margin-top:30px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<h1>نصب و اجرای اپ یکپارچه‌ی داروخانه روی مک</h1>
+<p class="lead">این راهنما قدم‌به‌قدم می‌گوید چطور اپ ساخته‌شده را روی مک خودتان اجرا کنید تا همه‌ی بخش‌ها (داروخانه من، مالی، انتقال داده) را امتحان کنید. هر کادر تیره یک دکمه‌ی «کپی» دارد. دستورها را کپی و در Terminal پیست کنید و Enter بزنید.</p>
+
+<div class="toc">
+  <a href="#s1">۱. Terminal</a>
+  <a href="#s2">۲. Node.js</a>
+  <a href="#s3">۳. باز کردن فایل‌ها</a>
+  <a href="#s4">۴. آزمایش خودکار</a>
+  <a href="#s5">۵. دیتابیس</a>
+  <a href="#s6">۶. اجرا</a>
+  <a href="#s7">۷. گوشی</a>
+  <a href="#s8">۸. فونت</a>
+  <a href="#s9">۹. نگهداری</a>
+  <a href="#s10">۱۰. مشکل‌ها</a>
+</div>
+
+<div class="note">پیش‌نیاز: مک با macOS معمولی، اینترنت برای نصب Node.js، و فایل <code class="i">pharmacy-merged.zip</code> که فرستاده‌ام (فرض می‌کنم در پوشه‌ی Downloads است). برنامه هیچ پکیج دیگری لازم ندارد.</div>
+
+<!-- 1 -->
+<section class="card" id="s1">
+<h2><span class="n">۱</span>باز کردن Terminal</h2>
+<p>کلیدهای <b>⌘ + Space</b> را بزنید، بنویسید <code class="i">Terminal</code> و Enter بزنید. یک پنجره‌ی سفید یا سیاه باز می‌شود. دستورها را با <b>⌘ + V</b> پیست و با <b>Enter</b> اجرا کنید.</p>
+<div class="note">تذکر: در Terminal مک، خط‌هایی که با <code class="i">#</code> شروع شوند خطا می‌دهند. کادرهای این راهنما هیچ توضیحی داخل دستورها ندارند، فقط خودِ دستور را کپی کنید.</div>
+</section>
+
+<!-- 2 -->
+<section class="card" id="s2">
+<h2><span class="n">۲</span>نصب Node.js (نسخه‌ی ۲۲ یا بالاتر)</h2>
+<p>اول ببینید نصب است یا نه:</p>
+<div class="code"><div class="bar"><span>Terminal</span><button>کپی</button></div><pre>node -v</pre></div>
+<p>اگر عددی مثل <code class="i">v22.13.0</code> یا بالاتر دیدید، به بخش ۳ بروید. اگر <code class="i">command not found</code> دیدید یا عدد کمتر از ۲۲ بود، یکی از دو راه را انجام دهید:</p>
+<div class="choice">
+  <div>
+    <h3>راه الف: نصب‌کننده‌ی رسمی (ساده‌تر)</h3>
+    <ol>
+      <li>در مرورگر <code class="i">https://nodejs.org/dist/latest-v22.x/</code> را باز کنید.</li>
+      <li>فایلی را که به <code class="i">.pkg</code> ختم می‌شود (مثل <code class="i">node-v22.XX.X.pkg</code>) دانلود کنید.</li>
+      <li>روی آن دوبار کلیک کنید و مراحل را با «Continue» بروید.</li>
+      <li>Terminal را کامل ببندید و دوباره باز کنید.</li>
+    </ol>
+  </div>
+  <div>
+    <h3>راه ب: Homebrew</h3>
+    <p>فقط اگر Homebrew دارید:</p>
+    <div class="code"><div class="bar"><span>Terminal</span><button>کپی</button></div><pre>brew install node@22</pre></div>
+    <p>بعد، بسته به نوع مک یکی از این دو را بزنید (<code class="i">uname -m</code> اگر <code class="i">arm64</code> بود اولی):</p>
+    <div class="code"><div class="bar"><span>Apple Silicon (M1/M2/M3/M4)</span><button>کپی</button></div><pre>echo 'export PATH="/opt/homebrew/opt/node@22/bin:$PATH"' >> ~/.zshrc && source ~/.zshrc</pre></div>
+    <div class="code"><div class="bar"><span>Intel</span><button>کپی</button></div><pre>echo 'export PATH="/usr/local/opt/node@22/bin:$PATH"' >> ~/.zshrc && source ~/.zshrc</pre></div>
+  </div>
+</div>
+<p>بعد از نصب دوباره بزنید و مطمئن شوید عدد ۲۲ یا بالاتر است:</p>
+<div class="code"><div class="bar"><span>Terminal</span><button>کپی</button></div><pre>node -v</pre></div>
+<div class="note">برنامه را با Node 22 آزموده‌ام. نسخه‌های بالاتر باید کار کنند ولی روی آن‌ها آزمایش نکرده‌ام.</div>
+</section>
+
+<!-- 3 -->
+<section class="card" id="s3">
+<h2><span class="n">۳</span>باز کردن فایل‌های برنامه</h2>
+<p>این دستور فایل zip را در پوشه‌ی خانه‌ی شما (<code class="i">~/pharmacy-merged</code>) باز می‌کند:</p>
+<div class="code"><div class="bar"><span>Terminal</span><button>کپی</button></div><pre>cd ~/Downloads &amp;&amp; unzip -o pharmacy-merged.zip -d ~ &amp;&amp; cd ~/pharmacy-merged &amp;&amp; ls</pre></div>
+<p>باید پوشه‌هایی مثل <code class="i">server</code>، <code class="i">public</code>، <code class="i">tools</code>، <code class="i">db</code> و <code class="i">test</code> را ببینید.</p>
+<div class="warn">اگر <code class="i">No such file or directory</code> آمد، فایل zip در Downloads نیست. با Finder ببینید کجاست و در دستور به جای <code class="i">~/Downloads</code> مسیر درست را بنویسید. اگر مرورگر خودش zip را باز کرده بود، پوشه‌ی <code class="i">pharmacy-merged</code> را به پوشه‌ی خانه (Home) ببرید.</div>
+<p>از اینجا به بعد همه‌ی دستورها را داخل همین پوشه بزنید. برای اطمینان، هر بار که Terminal جدید باز کردید اول این را بزنید:</p>
+<div class="code"><div class="bar"><span>Terminal</span><button>کپی</button></div><pre>cd ~/pharmacy-merged</pre></div>
+</section>
+
+<!-- 4 -->
+<section class="card" id="s4">
+<h2><span class="n">۴</span>آزمایش خودکار (اختیاری ولی پیشنهادی)</h2>
+<p>این دستور ده‌ها آزمایش منطق برنامه (ورود، فروش، سفارش، وظایف، پوش و غیره) را اجرا می‌کند و چند ثانیه طول می‌کشد:</p>
+<div class="code"><div class="bar"><span>Terminal</span><button>کپی</button></div><pre>npm test</pre></div>
+<div class="ok">در پایان باید خطی مثل <code class="i"># fail 0</code> ببینید. تعداد <code class="i">pass</code> حدود ۱۲۹ و یک مورد skip طبیعی است. هشدار «SQLite is an experimental feature» مشکل نیست.</div>
+</section>
+
+<!-- 5 -->
+<section class="card" id="s5">
+<h2><span class="n">۵</span>ساخت دیتابیس: یکی از دو مسیر</h2>
+<div class="warn">فقط <b>یکی</b> از دو مسیر را انجام دهید. مسیر ب (داده‌ی واقعی) رکوردهای فعلی را کامل با داده‌ی فایل‌ها جایگزین می‌کند.</div>
+
+<h3>مسیر الف: شروع تازه (داده‌ی خالی، فقط برای دیدن برنامه)</h3>
+<p>اول دیتابیس خالی را بسازید:</p>
+<div class="code"><div class="bar"><span>Terminal</span><button>کپی</button></div><pre>node tools/init.mjs</pre></div>
+<p>بعد کاربر مدیر را بسازید. به جای <code class="i">MyPassword123</code> رمز دلخواه (حداقل ۸ کاراکتر، انگلیسی) بگذارید:</p>
+<div class="code"><div class="bar"><span>Terminal</span><button>کپی</button></div><pre>node tools/create-admin.mjs "MyPassword123"</pre></div>
+<p>نام کاربری ورود: <code class="i">admin</code> و رمز همان که نوشتید.</p>
+
+<h3>مسیر ب: داده‌ی واقعی دو اپ قبلی (مرحله‌ی تست)</h3>
+<p>اول دو فایل <code class="i">pharmacy-db.sql</code> و <code class="i">cheques-db.sql</code> را از Downloads داخل پوشه‌ی برنامه کپی کنید (اگر جای دیگری هستند، مسیر را عوض کنید):</p>
+<div class="code"><div class="bar"><span>Terminal</span><button>کپی</button></div><pre>cp ~/Downloads/pharmacy-db.sql ~/Downloads/cheques-db.sql ~/pharmacy-merged/</pre></div>
+<p>بعد داده‌ی «داروخانه من» را وارد کنید:</p>
+<div class="code"><div class="bar"><span>Terminal</span><button>کپی</button></div><pre>node tools/import-d1-sql.mjs pharmacy pharmacy-db.sql</pre></div>
+<p>و داده‌ی مالی را:</p>
+<div class="code"><div class="bar"><span>Terminal</span><button>کپی</button></div><pre>node tools/import-d1-sql.mjs finance cheques-db.sql</pre></div>
+<div class="ok">هر دستور جدولی از تعداد رکوردها نشان می‌دهد. برای فایل‌هایی که قبلاً فرستادید باید <b>۲۷۹ سند</b> و <b>۴ کاربر</b> در «داروخانه من» و <b>۳۲ چک</b> در مالی باشد. بعد از ورود به برنامه، همان نام کاربری و رمز قبلی هر کاربر کار می‌کند.</div>
+<div class="note">بعد از اطمینان، فایل‌های داده را پاک کنید چون هش رمز کاربران داخلشان است: <code class="i">rm ~/pharmacy-merged/pharmacy-db.sql ~/pharmacy-merged/cheques-db.sql</code></div>
+</section>
+
+<!-- 6 -->
+<section class="card" id="s6">
+<h2><span class="n">۶</span>اجرای برنامه</h2>
+<div class="code"><div class="bar"><span>Terminal</span><button>کپی</button></div><pre>npm start</pre></div>
+<p>باید پیامی مثل <code class="i">pharmacy-merged listening on http://127.0.0.1:3000</code> ببینید. حالا در Safari یا Chrome این آدرس را باز کنید:</p>
+<div class="code"><div class="bar"><span>آدرس مرورگر</span><button>کپی</button></div><pre>http://localhost:3000</pre></div>
+<ul>
+  <li>مرورگر آدرس <code class="i">localhost</code> را «امن» حساب می‌کند، پس موقعیت مکانی، حالت آفلاین و نصب روی صفحه‌ی اصلی در این آدرس کار می‌کنند.</li>
+  <li>تا وقتی Terminal باز است و دستور در حال اجراست، برنامه روشن است. برای خاموش‌کردن <b>Control + C</b> را بزنید.</li>
+  <li>مدیر در پایین صفحه تب «مالی» را می‌بیند. کاربر معمولی نمی‌بیند.</li>
+</ul>
+
+<h3>اجرا در پس‌زمینه (بدون اینکه Terminal باز بماند)</h3>
+<div class="code"><div class="bar"><span>روشن کردن</span><button>کپی</button></div><pre>nohup npm start &gt; app.log 2&gt;&amp;1 &amp;</pre></div>
+<div class="code"><div class="bar"><span>خاموش کردن</span><button>کپی</button></div><pre>pkill -f "node server/index.js"</pre></div>
+<p>اگر مشکلی بود، فایل <code class="i">app.log</code> داخل پوشه‌ی برنامه را ببینید.</p>
+</section>
+
+<!-- 7 -->
+<section class="card" id="s7">
+<h2><span class="n">۷</span>امتحان از گوشی (روی همان Wi-Fi)</h2>
+<p>اول با Control + C برنامه را خاموش کنید، بعد این‌طور روشنش کنید تا از شبکه در دسترس باشد:</p>
+<div class="code"><div class="bar"><span>Terminal</span><button>کپی</button></div><pre>HOST=0.0.0.0 npm start</pre></div>
+<p>آدرس مک را روی شبکه بگیرید (اگر خالی بود، به جای <code class="i">en0</code> بنویسید <code class="i">en1</code>):</p>
+<div class="code"><div class="bar"><span>Terminal</span><button>کپی</button></div><pre>ipconfig getifaddr en0</pre></div>
+<p>در مرورگر گوشی آدرس <code class="i">http://آی‌پی-مک:3000</code> را باز کنید (مثلاً <code class="i">http://192.168.1.20:3000</code>). اگر مک پرسید «Allow incoming connections»، اجازه بدهید.</p>
+<div class="warn">روی گوشی آدرس <code class="i">http</code> (بدون دامنه) است. موقعیت مکانی، حالت آفلاین، نصب روی صفحه‌ی اصلی و Web Push کار نمی‌کنند. فقط برای دیدن ظاهر و بخش‌های عادی مناسب است. رمزها هم رمزنگاری نمی‌شوند، پس فقط در شبکه‌ی خانه و با رمز موقت.</div>
+</section>
+
+<!-- 8 -->
+<section class="card" id="s8">
+<h2><span class="n">۸</span>فونت IBM Plex (اختیاری)</h2>
+<p>برنامه آماده‌ی فونت IBM Plex است ولی خودِ فایل‌های فونت داخل zip نیست. با اینترنت یک بار این را بزنید:</p>
+<div class="code"><div class="bar"><span>Terminal</span><button>کپی</button></div><pre>bash tools/fonts.sh</pre></div>
+<p>این اسکریپت فونت را می‌گیرد و خودش بررسی می‌کند که حروف و ارقام فارسی را کامل دارد. اگر پوشش ناقص باشد، نویسه‌های کم را اعلام می‌کند و ادامه ندهید و خبر بدهید. بعدش صفحه را با <b>⌘ + Shift + R</b> دوباره بارگذاری کنید.</p>
+<div class="note">بدون این مرحله، برنامه از فونت فارسی پیش‌فرض مک استفاده می‌کند و درست کار می‌کند.</div>
+</section>
+
+<!-- 9 -->
+<section class="card" id="s9">
+<h2><span class="n">۹</span>نگهداری</h2>
+<h3>پشتیبان‌گیری</h3>
+<div class="code"><div class="bar"><span>Terminal</span><button>کپی</button></div><pre>node tools/backup.mjs</pre></div>
+<p>نسخه‌ها در <code class="i">data/backups</code> ذخیره می‌شوند.</p>
+<h3>بازنشانی رمز یک کاربر</h3>
+<p>به جای <code class="i">admin</code> نام کاربری و به جای رمز، رمز جدید (حداقل ۸ کاراکتر) را بنویسید:</p>
+<div class="code"><div class="bar"><span>Terminal</span><button>کپی</button></div><pre>node tools/set-password.mjs admin "NewPassword123"</pre></div>
+<h3>پاک‌کردن همه‌ی داده‌های آزمایشی و شروع از اول</h3>
+<div class="warn">این کار همه‌ی داده‌ی داخل برنامه‌ی مک را پاک می‌کند (نه اپ‌های قدیمی روی Cloudflare را). اول اگر لازم است پشتیبان بگیرید.</div>
+<div class="code"><div class="bar"><span>Terminal</span><button>کپی</button></div><pre>rm -rf data</pre></div>
+<h3>به‌روزرسانی برنامه</h3>
+<p>نسخه‌ی جدید zip را در Downloads بگذارید و دوباره دستور بخش ۳ را بزنید. پوشه‌ی <code class="i">data</code> داخل zip نیست، پس داده‌هایتان دست نمی‌خورد.</p>
+</section>
+
+<!-- 10 -->
+<section class="card" id="s10">
+<h2><span class="n">۱۰</span>اگر مشکلی پیش آمد</h2>
+<table>
+<thead><tr><th>پیام یا نشانه</th><th>کار</th></tr></thead>
+<tbody>
+<tr><td><code class="i">command not found: node</code></td><td>Node نصب نشده یا Terminal بعد از نصب بسته و باز نشده. بخش ۲ را انجام دهید.</td></tr>
+<tr><td><code class="i">ERR_UNKNOWN_BUILTIN_MODULE: node:sqlite</code></td><td>نسخه‌ی Node قدیمی است. باید ۲۲٫۱۳ یا بالاتر باشد (<code class="i">node -v</code>).</td></tr>
+<tr><td><code class="i">EADDRINUSE</code> (پورت اشغال است)</td><td>برنامه از قبل روشن است یا برنامه‌ی دیگری از پورت ۳۰۰۰ استفاده می‌کند. بزنید <code class="i">pkill -f "node server/index.js"</code> یا با پورت دیگر اجرا کنید: <code class="i">PORT=3100 npm start</code> و آدرس را <code class="i">localhost:3100</code> بزنید.</td></tr>
+<tr><td><code class="i">Permission denied</code></td><td>پوشه‌ی برنامه را در Desktop/Documents یا Home بگذارید و دوباره امتحان کنید. اگر Terminal اجازه‌ی دسترسی به Downloads خواست، «Allow» بزنید.</td></tr>
+<tr><td>هشدار <code class="i">SQLite is an experimental feature</code></td><td>مشکلی نیست؛ هشدار معمولی Node است.</td></tr>
+<tr><td>ورود با رمز درست جواب نمی‌دهد</td><td>رمز را با دستور «بازنشانی رمز» در بخش ۹ عوض کنید. بعد از چند بار تلاش ناموفق پشت‌سرهم، ورود چند دقیقه قفل می‌شود.</td></tr>
+<tr><td>صفحه باز می‌شود ولی تغییرات قدیمی را نشان می‌دهد</td><td>مرورگر نسخه‌ی قدیمی را نگه داشته. <b>⌘ + Shift + R</b> بزنید.</td></tr>
+<tr><td>تب «مالی» خالی است یا ۴۰۳ می‌دهد</td><td>این تب فقط برای کاربر با نقش «مدیر» است. با کاربر مدیر وارد شوید.</td></tr>
+</tbody>
+</table>
+<div class="note">اگر چیزی اینجا نبود، متن کامل خطا را (از Terminal کپی کنید) بفرستید تا بررسی کنم.</div>
+</section>
+
+<footer>این برنامه روی Node.js 22 آزموده شده؛ اجرای نهایی روی سرور (VPS) در راهنمای جدا آمده است.</footer>
+</div>
+
+<script>
+(function () {
+  function legacyCopy(text) {
+    var ta = document.createElement('textarea');
+    ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    var ok = false;
+    try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+    document.body.removeChild(ta);
+    return ok;
+  }
+  function flash(btn, ok) {
+    var old = btn.getAttribute('data-label') || btn.textContent;
+    btn.setAttribute('data-label', old);
+    btn.textContent = ok ? 'کپی شد ✓' : 'کپی نشد؛ دستی انتخاب کنید';
+    btn.classList.toggle('done', ok);
+    setTimeout(function () { btn.textContent = old; btn.classList.remove('done'); }, 1800);
+  }
+  var boxes = document.querySelectorAll('.code');
+  for (var i = 0; i < boxes.length; i++) {
+    (function (box) {
+      var btn = box.querySelector('button'), pre = box.querySelector('pre');
+      if (!btn || !pre) return;
+      btn.addEventListener('click', function () {
+        var text = pre.textContent.replace(/\s+$/, '');
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(function () { flash(btn, true); }, function () { flash(btn, legacyCopy(text)); });
+        } else { flash(btn, legacyCopy(text)); }
+      });
+    })(boxes[i]);
+  }
+})();
+</script>
+</body>
+</html>

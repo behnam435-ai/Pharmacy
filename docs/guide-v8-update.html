@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>راهنمای نسخه ۸: بررسی روی مک و به‌روزرسانی سرور</title>
+<style>
+body{font:15px/1.9 Tahoma,sans-serif;max-width:780px;margin:auto;padding:16px;background:#F6FAF4;color:#1D2E22}
+h1{font-size:21px}h2{font-size:17px;margin-top:26px;border-bottom:2px solid #DBE8DD;padding-bottom:4px}h3{font-size:15px;margin:14px 0 4px}
+.c{background:#fff;border:1px solid #DBE8DD;border-radius:16px;padding:10px 14px;margin:10px 0}.w{background:#FFF3E0;border-color:#F0C98A}
+pre{direction:ltr;text-align:left;background:#10231a;color:#d9f3e4;padding:10px 12px;border-radius:12px;overflow:auto;margin:6px 0;font:13px/1.6 Menlo,monospace;white-space:pre-wrap}
+button.cp{background:#2B7A57;color:#fff;border:0;border-radius:10px;padding:3px 12px;font:inherit;cursor:pointer}
+code{direction:ltr;unicode-bidi:embed;background:#E3F1E8;padding:0 5px;border-radius:6px;font-size:13px}
+table{border-collapse:collapse;width:100%;font-size:13.5px}td,th{border:1px solid #DBE8DD;padding:6px 8px;text-align:right;vertical-align:top}th{background:#E3F1E8}
+</style></head><body>
+<h1>نسخه ۸: بررسی روی مک ← به‌روزرسانی سرور</h1>
+
+<h2>چه چیزی عوض شده</h2>
+<div class="c"><table>
+<tr><th>تغییر</th><th>فایل</th></tr>
+<tr><td>انیمیشن نوار پایین (حباب و دایره‌ی سبز به تب جدید می‌لغزد)، برای مدیر و پرسنل</td><td><code>core.js</code>، <code>app.css</code></td></tr>
+<tr><td>گزارش‌های شبانه: فیلتر کاربر و تاریخ (پیش‌فرض ۱۴ روز)، کارت جمع‌شونده، نشان‌های قابل‌لمس (چک‌لیست، وظایف، صندوق، یادداشت، فایل، ویرایش) که کارت را با همان بخش باز می‌کنند، متن بلند با «نمایش متن کامل»</td><td><code>tabs/admin.js</code></td></tr>
+<tr><td>تاریخ نزدیک: ۳ کارت خلاصه ناحیه، قرص‌های ماه + انتخاب ماه/سال، ۳ کارت بازشونده. آپلود اکسل از این صفحه رفت</td><td><code>tabs/expiry.js</code></td></tr>
+<tr><td>«کاربران» ← «تنظیمات»: کاربران و امنیت | داروخانه و موجودی | سابقه تغییرات. کارت بازشونده برای هر کاربر، دکمه‌ی «+ کاربر جدید»، <b>تغییر رمز هر کاربر</b>، آپلود اکسل، فیلد «واحد پول» حذف شد (همیشه ریال)</td><td><code>tabs/admin.js</code>، <code>core.js</code></td></tr>
+<tr><td>اصلاح‌های مرحله‌ی ۸.۱ بعد از دیدن اپ در مرورگر واقعی: دکمه‌ی تب فعال ۹ پیکسل می‌شد (قاعده‌ی نقطه‌ی «آنلاین»)، حباب هر بار از چپ می‌لغزید، حباب خط سیاه داشت، هدر شلوغ بود، عنوان تکراری</td><td><code>app.css</code>، <code>core.js</code></td></tr>
+<tr><td>ابزارهای جدید: <code>tools/list-users.mjs</code> و <code>set-password.mjs</code> بهتر (حروف بزرگ/کوچک، فعال‌سازی، پاک‌کردن قفل ورود)</td><td><code>tools/</code></td></tr>
+<tr><td>نسخه‌ی کش گوشی</td><td><code>sw.js</code> ← <code>v8</code></td></tr>
+</table>
+<p>سرور و دیتابیس تغییر نکرده‌اند. هیچ داده‌ای حذف نمی‌شود.</p></div>
+
+<h2>اگر بعد از وارد کردن SQL نمی‌توانید وارد شوید</h2>
+<div class="c w">وارد کردن خروجی SQL، دیتابیس را <b>کامل با داده‌ی اپ اصلی جایگزین می‌کند</b> (نسخه‌ی قبلی در <code>data/backups</code> می‌ماند). یعنی کاربرها و رمزهای همان اپ اصلی برمی‌گردند و کاربر <code>admin</code> که با create-admin ساخته بودید دیگر نیست. دو دلیل رایج: شناسه‌ی مدیر در اپ اصلی چیز دیگری بوده، یا بعد از چند رمز اشتباه ورود ۱۵ دقیقه قفل می‌شود (حتی با رمز درست).</div>
+<pre id="l1">cd ~/Downloads/pharmacy-merged
+node tools/list-users.mjs</pre><button class="cp" data-t="l1">کپی</button>
+<p>در جدول، ستون «شناسه ورود» مدیر را ببینید (مثلاً <code>admin</code> یا <code>drsabri</code>). بعد:</p>
+<pre id="l2">node tools/set-password.mjs شناسه-مدیر "رمز-جدید-۸+"</pre><button class="cp" data-t="l2">کپی</button>
+<p>این دستور رمز را عوض می‌کند، کاربر را فعال می‌کند و قفل ورود را هم پاک می‌کند. با همان شناسه (حروف کوچک) وارد شوید. اگر شناسه را اشتباه بزنید، فهرست شناسه‌های موجود را نشان می‌دهد.</p>
+<h2>۱. بررسی روی مک (قبل از سرور)</h2>
+<div class="c w">این نسخه‌ی آزمایشی داده‌ی خودش را دارد و به سرور اصلی وصل نیست؛ پس هر آزمایشی بی‌خطر است.</div>
+<h3>اجرا</h3>
+<pre id="a1">cd ~/Downloads
+unzip -o pharmacy-merged.zip
+cd pharmacy-merged
+npm test
+node tools/init.mjs
+node tools/create-admin.mjs "رمز-آزمایشی-۱۲۳۴۵۶۷۸"
+npm start</pre><button class="cp" data-t="a1">کپی</button>
+<p>در <code>npm test</code> باید «fail 0» ببینید. بعد در مرورگر بروید به <code>http://127.0.0.1:3000</code> و با <code>admin</code> وارد شوید. برای دیدن ظاهر موبایل: Chrome ← کلیک راست ← Inspect ← آیکون گوشی (یا Safari ← Develop ← Enter Responsive Design Mode)، اندازه‌ی iPhone.</p>
+<h3>چک‌لیست (حدود ۱۰ دقیقه)</h3>
+<ol>
+<li>تب «تنظیمات» ← «+ کاربر جدید»: یک پرسنل بسازید (مثلاً <code>ali</code> با رمز ۸ حرفی و ناحیه ۱).</li>
+<li>پنجره‌ی Private مرورگر: با ali وارد شوید، ورود بزنید، یک گزارش شبانه (با چک‌لیست، صندوق و یک یادداشت بلند) بفرستید، چند قلم تاریخ نزدیک در ناحیه ۱ ثبت کنید.</li>
+<li>برگردید به مدیر. <b>نوار پایین:</b> تب‌ها را بزنید؛ حباب باید نرم به تب جدید برود و آیکون داخل دایره‌ی سبز بنشیند.</li>
+<li><b>گزارش‌ها:</b> کارت ali باید بسته باشد. روی «چک‌لیست» بزنید ← کارت باز می‌شود و همان بخش. روی «صندوق» بزنید ← ریز پوز، نقدی، کارت و مخارج. یادداشت بلند «نمایش متن کامل» دارد. فیلتر کاربر و «یک روز مشخص» را امتحان کنید.</li>
+<li><b>تاریخ نزدیک:</b> سه کارت خلاصه؛ کلیک روی ناحیه ۱ ← کارتش باز و صفحه به آن می‌رود. قرص ماه‌ها و «انتخاب ماه/سال دیگر». کادر آپلود اکسل نباید باشد.</li>
+<li><b>تنظیمات ← کاربران:</b> کارت ali را باز کنید، یک دسترسی را خاموش/روشن کنید؛ «رمز جدید» ← فرم تغییر رمز برای ali باز شود ← رمز عوض کنید ← در پنجره‌ی Private با رمز جدید وارد شوید.</li>
+<li><b>تنظیمات ← داروخانه و موجودی:</b> کادر اکسل اینجاست و فیلد «واحد پول» نیست. <b>سابقه تغییرات:</b> فیلتر دسته و «نمایش بیشتر».</li>
+<li>داشبورد و وظایف که در نسخه‌ی ۷ بودند هنوز درست کار کنند.</li>
+</ol>
+<p>اگر موردی کج بود، عکس بفرستید و روی سرور نگذارید.</p>
+
+<h2>۲. به‌روزرسانی سرور (girnade.ir)</h2>
+<h3>ارسال از مک</h3>
+<pre id="b1">cd ~/Downloads
+scp pharmacy-merged.tar.gz root@45.11.187.35:/root/</pre><button class="cp" data-t="b1">کپی</button>
+<h3>روی سرور</h3>
+<pre id="b2">ssh root@45.11.187.35
+cp -r /var/lib/pharmacy-merged /root/data-backup-before-v8
+cd /root
+tar -xzf pharmacy-merged.tar.gz
+cd pharmacy-merged
+bash deploy/install.sh
+systemctl status pharmacy --no-pager
+bash deploy/check-https.sh girnade.ir</pre><button class="cp" data-t="b2">کپی</button>
+<p>گوشی‌ها: برنامه را کامل ببندید و دوباره باز کنید (گاهی دو بار)، چون کش <code>v8</code> است. قبلش «ثبت و ارسال»های آفلاین را بزنید.</p>
+<h3>برگشت اگر مشکلی بود</h3>
+<p>بسته‌ی نسخه‌ی ۷ را با همین دستورها دوباره نصب کنید. ساختار دیتابیس عوض نشده، پس برگشت امن است.</p>
+
+<h2>۳. مواردی که باید بدانید</h2>
+<div class="c w"><ul>
+<li><b>ظاهر و انیمیشن را روی گوشی واقعی ندیده‌ام.</b> منطق با ۱۳۷ آزمون سنجیده شده؛ حرکت حباب را فقط شما روی مرورگر می‌بینید. اگر در گوشی با ۷ تب جا نشد یا کج بود، عکس بفرستید.</li>
+<li><b>چک‌لیست در این اپ ۲ مورد دارد</b> («کسری ارسال شد»، «وظایف روزانه انجام شد»)، نه ۴ مورد مثل نمونه‌ی پیش‌نمایش. نشان‌ها از همین فهرست واقعی می‌آیند.</li>
+<li><b>مرخصی در این اپ «سقف سالانه» است</b> (مثلاً ۲۶ روز)، نه ماهانه. چون گفتید منطق عوض نشود، فیلد «سقف مرخصی سالانه» ماند.</li>
+<li>تنظیمات داروخانه همان‌جا خودکار ذخیره می‌شود (دکمه‌ی «ذخیره» ندارد).</li>
+<li>غیرفعال‌کردن کاربر، همان دکمه‌ی قبلی است و داخل کارت هر کاربر آمده.</li>
+</ul></div>
+<script>document.querySelectorAll('button.cp').forEach(function(b){b.onclick=function(){var t=document.getElementById(b.dataset.t).innerText;(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(function(){b.textContent='کپی شد ✓';setTimeout(function(){b.textContent='کپی'},1500)},function(){b.textContent='دستی انتخاب کنید'})}})</script>
+</body></html>

@@ -1,0 +1,15 @@
+[Unit]
+Description=Pharmacy merged app
+After=network.target
+
+[Service]
+User=pharmacy
+WorkingDirectory=/opt/pharmacy-merged
+EnvironmentFile=/etc/pharmacy-merged.env
+ExecStart=/usr/bin/node server/index.js
+Restart=always
+RestartSec=3
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target

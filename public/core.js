@@ -48,7 +48,10 @@ const ck = (f, ...a) => at('c', f, a), ch = (f, ...a) => at('ch', f, a), ip = (f
 document.addEventListener('click', ev => { const t = ev.target.closest('[data-c]'); if (t && !t.disabled) F[t.dataset.c](...JSON.parse(t.dataset.a || '[]')); });
 document.addEventListener('change', ev => { const t = ev.target.closest('[data-ch]'); if (t) F[t.dataset.ch](t.type === 'checkbox' ? t.checked : t.value, ...JSON.parse(t.dataset.a || '[]'), t); });
 document.addEventListener('input', ev => { const t = ev.target.closest('[data-in]'); if (t) F[t.dataset.in](t.value, ...JSON.parse(t.dataset.a || '[]'), t); });
-document.addEventListener('keydown', ev => { if (ev.key === 'Enter' && ev.target.id === 'lp') F.login(); });
+document.addEventListener('keydown', ev => {
+  if (ev.key === 'Enter' && ev.target.id === 'lp') F.login();
+  if (ev.key === 'Enter' && !ev.shiftKey && !ev.isComposing && ev.target.id === 'chm' && F.chSend) { ev.preventDefault(); F.chSend(); }
+});
 
 function toast(t) { const d = document.createElement('div'); d.className = 'ts'; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 4000); }
 
@@ -137,6 +140,10 @@ async function pull() {
       if (!r.more) break;
       since = r.cursor + 1;
     }
+    if (ME && S.tab === 'chat') {
+      const cu = ME.role === 'admin' ? S.chu : ME.id;
+      if (cu) chMark(cu);
+    }
     kv('w', 'meta', { me: ME, users: USERS, cur: CUR });
     if (changed) render(true);
   } catch (_) { /* offline */ }
@@ -187,7 +194,7 @@ F.out = async quiet => {
 };
 
 /* ============ tabs: each tab file is downloaded in the background right after login ============ */
-const TABF = { home: 'staff', att: 'staff', lv: 'staff', rp: 'staff', sh: 'staff', nt: 'staff', ex: 'expiry', aex: 'expiry', az: 'expiry', mrep: 'expiry', dash: 'admin', tk: 'admin', arp: 'admin', usr: 'admin', ord: 'admin', dat: 'admin', inf: 'expiry', dlv: 'admin', dlg: 'admin', dal: 'admin', dod: 'admin', dun: 'admin', dzn: 'admin' };
+const TABF = { home: 'staff', att: 'staff', lv: 'staff', rp: 'staff', sh: 'staff', nt: 'staff', chat: 'chat', ex: 'expiry', aex: 'expiry', az: 'expiry', mrep: 'expiry', dash: 'admin', tk: 'admin', arp: 'admin', usr: 'admin', ord: 'admin', dat: 'admin', inf: 'expiry', dlv: 'admin', dlg: 'admin', dal: 'admin', dod: 'admin', dun: 'admin', dzn: 'admin' };
 const PL = { att: 'حضور', lv: 'مرخصی', rp: 'گزارش', ex: 'تاریخ نزدیک', sh: 'کسری', vr: 'مشاهده گزارش‌ها' };
 const TABK = { att: 'att', lv: 'lv', rp: 'rp', ex: 'ex', sh: 'sh', vr: 'arp' };
 const READY = {}, LOADING = {};
@@ -206,7 +213,13 @@ function prefetch() {
     else urls.forEach(u => fetch(u).catch(() => 0));
   });
 }
-F.go = t => { if (t === 'lv') t = 'att'; S.tab = t; S.q = ''; S.pick = ''; S.edit = 0; render(); window.scrollTo(0, 0); };
+F.go = t => {
+  if (t === 'lv') t = 'att';
+  S.tab = t; S.q = ''; S.pick = ''; S.edit = 0;
+  S.chr = null; S.chd = ''; S.chq = '';
+  if (t !== 'chat') { S.chu = null; S.chsc = 0; }
+  render(); window.scrollTo(0, 0);
+};
 
 /* انیمیشن نوار پایین: حباب و دایره‌ی سبز از تب قبلی تا تب جدید می‌لغزند (رندر هر بار نوار را از نو می‌سازد، پس مکان قبلی را نگه می‌داریم) */
 function placeNav(root) {
@@ -310,7 +323,7 @@ const odCards = adm => {
 };
 F.odTog = id => { S.odo = { ...(S.odo || {}), [id]: !(S.odo || {})[id] }; render(); };
 F.odDel = id => { if (!confirm('این سفارش حذف شود؟')) return; rm('od', id); render(); };
-const PAR = { dat: 'dash', dlv: 'dash', dlg: 'dash', dal: 'dash', dod: 'dash', dun: 'dash', dzn: 'dash', az: 'aex', mrep: 'aex' };
+const PAR = { dat: 'dash', dlv: 'dash', dlg: 'dash', dal: 'dash', dod: 'dash', dun: 'dash', dzn: 'dash', az: 'aex', mrep: 'aex', chat: 'arp' };
 const TTL = { dash: 'داشبورد', tk: 'وظایف', ord: 'سفارش', arp: 'گزارش‌های شبانه', aex: 'تاریخ نزدیک', usr: 'تنظیمات', fin: 'مالی' };
 function render(soft) {
   const a = document.activeElement;
@@ -324,11 +337,12 @@ function render(soft) {
   const f = TABF[S.tab];
   if (f && !READY[f]) { root.innerHTML = '<div class="c">در حال بارگذاری…</div>'; loadJS(f).then(() => render(), () => { root.innerHTML = '<div class="c">بارگذاری نشد؛ اینترنت را بررسی کنید.</div>'; }); return; }
   const body = V[S.tab](), n = A('nt').filter(x => x.to === ME.id && !x.r).length;
-  let par = PAR[S.tab] || S.tab; if (!adm && par === 'aex') par = 'inf';      // صفحه‌های جزئیات، تب مادر را در منوی پایین فعال نگه می‌دارند
+  let par = PAR[S.tab] || S.tab; if (!adm && par === 'aex') par = 'inf'; if (!adm && par === 'arp') par = 'rp';      // صفحه‌های جزئیات، تب مادر را در منوی پایین فعال نگه می‌دارند
   const head = adm ? `<header class="hd"><div class="who"><button class="av"${ck('go', 'usr')} aria-label="تنظیمات" title="تنظیمات">${svg('usr')}</button><div><b>${e(ME.name)}</b><small>${fw(today())}، ${fd(today())}</small></div></div><b class="ht">${TTL[par] || ''}</b><div class="r"><button class="ib"${ck('go', 'nt')} aria-label="اعلان‌ها">${svg('bell')}${n ? `<i class="bd">${fa(n)}</i>` : ''}</button><button class="s"${ck('out')}>خروج</button></div></header>`
     : `<div class="r sp"><b>${e(ME.name)}</b><span class="r"><button class="s"${ck('go', 'nt')}>${svg('bell')}${n ? ' ' + fa(n) : ''}</button><button class="s"${ck('out')}>خروج</button></span></div>`;
   root.innerHTML = `${head}${body}<nav style="grid-template-columns:repeat(${tabs.length},1fr)"><svg class="bump" viewBox="0 0 88 26" aria-hidden="true"><path d="M0 26C22 26 26 0 44 0S66 26 88 26Z"/></svg><i class="orb"></i>${tabs.map(t => `<button class="${par === t[0] ? 'on' : ''}"${ck('go', t[0])}>${svg(TICON[t[0]] || 'home')}<span>${t[1]}</span></button>`).join('')}</nav>`;
   placeNav(root);
+  if (S.tab === 'chat' && S.chsc) { S.chsc = 0; if (root.querySelector) { const m = root.querySelector('.ch-msgs'); if (m) m.scrollTop = m.scrollHeight; } }
 }
 /* تب «مالی» (فقط مدیر): همان وب‌اپ مالی، زیر /fin/ و با نشست همین اپ */
 V.fin = () => '<iframe class="fin" src="/fin/" title="مالی"></iframe>';
@@ -450,5 +464,30 @@ F.pw = async () => {
   catch (er) { toast(er && er.err === 'short-password' ? 'رمز جدید حداقل ۸ کاراکتر باشد' : 'رمز فعلی درست نیست'); }
 };
 const pwCard = () => `<div class="c"><b>تغییر رمز</b><input id="po" type="password" placeholder="رمز فعلی" autocomplete="current-password"><input id="pn" type="password" placeholder="رمز جدید (حداقل ۸ کاراکتر)" autocomplete="new-password"><button class="s"${ck('pw')}>ذخیره رمز جدید</button></div>`;
+
+/* گفتگوی خصوصی گزارش‌های شخصی (مدیر ↔ هر پرسنل): پیام‌های جدید (pm) + گزارش‌های قدیمی (pr) + نشانگر خوانده‌شدن (pmr) */
+const chItems = u => [
+  ...A('pr').filter(p => p.u === u).map(p => ({ id: 'pr_' + p.id, sid: p.id, c: 'pr', u, from: u, t: p.t || '', at: p._ts || dt(p.day).getTime(), leg: 1 })),
+  ...A('pm').filter(m => m.u === u).map(m => ({ id: m.id, sid: m.id, c: 'pm', u, from: m.from, t: m.t || '', r: m.r || '', at: m._ts || 0 })),
+].sort((a, b) => a.at - b.at);
+const chCur = (u, who) => ((G('pmr', (who === 'admin' ? 'a_' : 's_') + u) || {}).at) || 0;
+const chIncoming = (m, who) => who === 'admin' ? m.from !== 'admin' : m.from === 'admin';
+const chUnread = (u, who) => { const c = chCur(u, who); return chItems(u).filter(m => chIncoming(m, who) && m.at > c).length; };
+const chLast = u => { const L = chItems(u); return L[L.length - 1] || null; };
+function chMark(u) {
+  if (!ME || !u) return;
+  const who = ME.role === 'admin' ? 'admin' : 'staff';
+  if (who !== 'admin' && u !== ME.id) return;
+  const inc = chItems(u).filter(m => chIncoming(m, who));
+  if (!inc.length) return;
+  const mx = Math.max(...inc.map(m => Number(m.at) || 0));
+  if (mx > chCur(u, who)) put('pmr', (who === 'admin' ? 'a_' : 's_') + u, { u, at: mx });
+}
+F.chOpen = u => {
+  const target = ME && ME.role === 'admin' ? u : (ME ? ME.id : '');
+  S.chu = target; S.chr = null; S.chq = ''; S.chd = ''; S.chsc = target ? 1 : 0; S.tab = 'chat';
+  if (target) chMark(target);
+  render(); window.scrollTo(0, 0);
+};
 
 boot();

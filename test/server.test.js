@@ -108,3 +108,91 @@ test('وب‌اپ مالی زیر /fin/ سرو می‌شود؛ فقط همان�
     assert.ok(js.includes("'/api/fin/' + name") && !js.includes("['forecast', 'پیش‌بینی'"));
   } finally { await close(); }
 });
+
+test('گفتگوی گزارش‌های شخصی (pm/pmr): تفکیک کامل بین پرسنل، محدودیت نوشتن/حذف پرسنل، و دسترسی مدیر', async () => {
+  const { base, dbs, close } = await boot();
+  try {
+    const salt = rnd(16);
+    dbs.pharmacy._raw.prepare('INSERT INTO users(id,name,role,salt,hash,active) VALUES(?,?,?,?,?,1)').run('sama', 'sama', 'staff', salt, await pbk('sama-pass-123', salt));
+    const adm = await login(base, 'admin', 'admin-pass-123');
+    const nav = await login(base, 'navid', 'staff-pass-123');
+    const sam = await login(base, 'sama', 'sama-pass-123');
+    const push = (cookie, docs) => api(base, '/api/push', { cookie, body: { docs } }).then(r => r.json());
+    const sync = (cookie) => api(base, '/api/sync?since=0', { cookie, method: 'GET' }).then(r => r.json());
+
+    // پرسنل می‌تواند پیام خود (u=me, from=me) و نشانگر s_<me> را بنویسد
+    let r = await push(nav.cookie, [{ c: 'pm', id: 'm1', d: { u: 'navid', from: 'navid', t: 'سلام مدیر' } }]);
+    assert.equal(r.ok.length, 1);
+    r = await push(nav.cookie, [{ c: 'pm', id: 'm2', d: { u: 'navid', from: 'navid', t: 'پیرو پیام قبل', r: 'm1' } }]);
+    assert.equal(r.ok.length, 1);
+    r = await push(nav.cookie, [{ c: 'pmr', id: 's_navid', d: { u: 'navid', at: 12345 } }]);
+    assert.equal(r.ok.length, 1);
+    // به‌روزرسانی نشانگر خوانده‌شدن توسط خود پرسنل مجاز است
+    r = await push(nav.cookie, [{ c: 'pmr', id: 's_navid', d: { u: 'navid', at: 23456 } }]);
+    assert.equal(r.ok.length, 1);
+
+    // موارد ممنوع برای پرسنل: جعل فرستنده، نوشتن در گفتگوی دیگری، فیلد اضافه، متن خالی/بیش‌ازحد، پاسخ بلند، ویرایش/حذف پیام، دست‌کاری نشانگر مدیر یا دیگری، حذف pmr
+    const badDocs = [
+      { c: 'pm', id: 'b1', d: { u: 'navid', from: 'admin', t: 'جعل مدیر' } },
+      { c: 'pm', id: 'b2', d: { u: 'sama', from: 'navid', t: 'گفتگوی دیگری' } },
+      { c: 'pm', id: 'b3', d: { u: 'sama', from: 'sama', t: 'جعل کامل' } },
+      { c: 'pm', id: 'b4', d: { u: 'navid', from: 'navid', t: 'فیلد اضافه', extra: 1 } },
+      { c: 'pm', id: 'b5', d: { u: 'navid', from: 'navid', t: '   ' } },
+      { c: 'pm', id: 'b6', d: { u: 'navid', from: 'navid', t: 'x'.repeat(2001) } },
+      { c: 'pm', id: 'b7', d: { u: 'navid', from: 'navid', t: 'پاسخ بلند', r: 'x'.repeat(91) } },
+      { c: 'pm', id: 'b8', d: { u: 'navid', from: 'navid', t: 'پاسخ خالی', r: '' } },
+      { c: 'pm', id: 'b9', d: { u: 'navid', from: 'navid', t: 'پاسخ null', r: null } },
+      { c: 'pm', id: 'm1', d: { u: 'navid', from: 'navid', t: 'ویرایش پیام' } },
+      { c: 'pm', id: 'm1', d: { u: 'navid', from: 'navid', t: 'حذف پیام' }, del: 1 },
+      { c: 'pmr', id: 'a_navid', d: { u: 'navid', at: 100 } },
+      { c: 'pmr', id: 's_sama', d: { u: 'sama', at: 100 } },
+      { c: 'pmr', id: 's_navid', d: { u: 'navid', at: -1 } },
+      { c: 'pmr', id: 's_navid', d: { u: 'navid', at: null } },
+      { c: 'pmr', id: 's_navid', d: { u: 'navid', at: Number.NaN } },
+      { c: 'pmr', id: 's_navid', d: { u: 'navid', at: 100, extra: 1 } },
+      { c: 'pmr', id: 's_navid', d: { u: 'navid', at: 100 }, del: 1 },
+    ];
+    r = await push(nav.cookie, badDocs);
+    assert.equal(r.ok.length, 0);
+    assert.equal(r.bad.length, badDocs.length);
+
+    // مدیر می‌تواند پاسخ بفرستد، نشانگر مدیر را ثبت کند، و پیام/گزارش قدیمی را حذف کند
+    r = await push(adm.cookie, [
+      { c: 'pm', id: 'a1', d: { u: 'navid', from: 'admin', t: 'پاسخ مدیر', r: 'm1' } },
+      { c: 'pmr', id: 'a_navid', d: { u: 'navid', at: 99999 } },
+      { c: 'pm', id: 's_msg', d: { u: 'sama', from: 'admin', t: 'پیام برای سما' } },
+      { c: 'cfg', id: 'sama', d: { perm: { vr: 1 }, zn: [], hd: 0 } },
+      { c: 'pr', id: 'p_nav1', d: { u: 'navid', day: '2026-12-30', t: 'گزارش شخصی نوید' } },
+    ]);
+    assert.equal(r.ok.length, 5);
+
+    // همگام‌سازی: نوید فقط پیام‌ها و نشانگرهای خودش را می‌بیند؛ سما حتی با perm.vr=1 پیام/نشانگر/گزارش شخصی نوید را نمی‌بیند؛ مدیر همه را می‌بیند
+    const sNav = await sync(nav.cookie);
+    assert.ok(sNav.docs.some(x => x.c === 'pm' && x.id === 'm1'));
+    assert.ok(sNav.docs.some(x => x.c === 'pm' && x.id === 'a1'));
+    assert.ok(sNav.docs.some(x => x.c === 'pmr' && x.id === 'a_navid'));
+    assert.ok(!sNav.docs.some(x => x.id === 's_msg'));
+
+    const sSam = await sync(sam.cookie);
+    assert.ok(sSam.docs.some(x => x.c === 'pm' && x.id === 's_msg'));
+    assert.ok(!sSam.docs.some(x => x.id === 'm1' || x.id === 'a1' || x.id === 's_navid' || x.id === 'a_navid' || x.id === 'p_nav1'));
+
+    const sAdm = await sync(adm.cookie);
+    assert.ok(sAdm.docs.some(x => x.id === 'm1') && sAdm.docs.some(x => x.id === 's_msg'));
+
+    // مدیر می‌تواند پیام یا گزارش قدیمی pr را حذف کند ولی پرسنل نمی‌تواند شناسه حذف‌شده را تصاحب/ویرایش/حذف/احیا کند
+    r = await push(adm.cookie, [
+      { c: 'pm', id: 'm1', d: {}, del: 1 },
+      { c: 'pr', id: 'p_nav1', d: {}, del: 1 },
+    ]);
+    assert.equal(r.ok.length, 2);
+    r = await push(nav.cookie, [
+      { c: 'pm', id: 'm1', d: { u: 'navid', from: 'navid', t: 'احیا' } },
+      { c: 'pr', id: 'p_nav1', d: { u: 'navid', day: '2026-12-30', t: 'ویرایش گزارش حذف‌شده' } },
+      { c: 'pr', id: 'p_nav1', d: { u: 'navid' }, del: 1 },
+    ]);
+    assert.equal(r.ok.length, 0);
+    assert.equal(r.bad.length, 3);
+    assert.ok(r.bad.every(b => b.why === 'denied'));
+  } finally { await close(); }
+});

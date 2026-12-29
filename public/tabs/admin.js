@@ -215,8 +215,8 @@ V.dat = () => {
     ${rows.map(({ u: x, r }) => `<button class="rw g4${u === x.id ? ' on' : ''}"${ck('dAtSel', x.id)}><span class="nm">${onl(x.id)}${e(x.name)}</span><span>${hrsTxt(r.worked)}</span><span${r.deficit ? ' style="color:var(--cot);font-weight:700"' : ''}>${r.deficit ? hrsTxt(r.deficit) : '—'}</span><span${r.overtime ? ' style="color:var(--blt);font-weight:700"' : ''}>${r.overtime ? hrsTxt(r.overtime) : '—'}</span></button>`).join('') || '<small>کارمندی ثبت نشده است</small>'}</div>`;
   let det = '<div class="c"><small>برای دیدن جزئیات، یک کارمند را انتخاب کنید</small></div>';
   if (sel) {
-    const LV = A('lv').filter(x => x.u === sel.id).sort((a, b) => a.day < b.day ? 1 : -1);
-    det = `<div class="c" id="det">${ct('pr', 'usr', e(UN(sel.id)), `<button class="addbtn sm"${ck('aeOpen', '')}>+ افزودن ورود/خروج</button>`)}
+    const LV = A('lv').filter(x => x.u === sel.id).sort((a, b) => a.day < b.day ? 1 : -1), chUn = chUnread(sel.id, 'admin');
+    det = `<div class="c" id="det">${ct('pr', 'usr', e(UN(sel.id)), `<span class="r" style="gap:6px"><button class="s sm"${ck('chOpen', sel.id)}>گفتگو${chUn ? ` <span class="ch-badge">${fa(chUn)}</span>` : ''}</button><button class="addbtn sm"${ck('aeOpen', '')}>+ افزودن ورود/خروج</button></span>`)}
     <div class="stat3">
       <div class="stt" style="--c:var(--pr);--ct:var(--pr)"><small>مجموع کارکرد</small><b>${dhm(sr.worked)}</b></div>
       <div class="stt" style="--c:var(--co);--ct:var(--cot)"><small>کسری کار</small><b>${dhm(sr.deficit)}</b></div>
@@ -466,11 +466,13 @@ V.arp = () => {
   const mode = S.rmode || 'p', from = S.rf || addD(today(), -7), who = S.rw || '', day = S.rd || today(), to = S.rto || today();
   const R = A('rp').filter(r => (mode === 'one' ? r.day === day : mode === 'r' ? (r.day >= (S.rfrom || from) && r.day <= to) : r.day >= from) && (!who || r.u === who)).sort((a, b) => a.day < b.day ? 1 : a.day > b.day ? -1 : 0);
   const PR = ME.role === 'admin' ? A('pr').sort((a, b) => b._ts - a._ts).slice(0, 20) : [];
+  const chUnTot = ME.role === 'admin' ? STAFF().reduce((a, u) => a + chUnread(u.id, 'admin'), 0) : 0;
   return `<div class="c"><div class="r2"><label><small>کاربر</small><select${ch('setRw')}><option value="">همه</option>${STAFF().map(u => `<option value="${u.id}"${who === u.id ? ' selected' : ''}>${e(u.name)}</option>`).join('')}</select></label>
   <label><small>بازه تاریخ</small><select${ch('setRf')}>${[[7, '۷ روز اخیر']].map(([n, l]) => `<option value="${addD(today(), -n)}"${mode === 'p' && from === addD(today(), -n) ? ' selected' : ''}>${l}</option>`).join('')}<option value="r"${mode === 'r' ? ' selected' : ''}>بازه دلخواه (از تاریخ تا تاریخ)…</option><option value="one"${mode === 'one' ? ' selected' : ''}>یک روز مشخص…</option></select></label></div>
   ${mode === 'r' ? `<div class="r2"><label><small>از تاریخ</small>${jdi('rfd', S.rfrom || from, 'setRfrom')}</label><label><small>تا تاریخ</small>${jdi('rtd', to, 'setRto')}</label></div>` : mode === 'one' ? `<label><small>روز (هر تاریخ از هر سال)</small>${jdi('rod', day, 'setRd')}</label>` : ''}
   <small>${fa(R.length)} گزارش${mode === 'one' ? ' در ' + fd(day) : mode === 'r' ? ' از ' + fd(S.rfrom || from) + ' تا ' + fd(to) : ' از ' + fd(from) + ' تا امروز'}</small></div>
-  ${PR.length ? `<div class="c">${ct('am', 'rep', 'گزارش‌های شخصی')}${PR.map(p => `<div style="margin:6px 0"><span class="b w">شخصی</span> ${e(UN(p.u))} · ${fd(p.day)}<br>${rpLong('pr' + p.id, p.t)}</div>`).join('<hr>')}</div>` : ''}
+  ${ME.role === 'admin' ? `<div class="c r sp"><div><b>گفتگوها و گزارش‌های شخصی</b>${chUnTot ? ` <span class="ch-badge">${fa(chUnTot)} خوانده‌نشده</span>` : ''}<br><small>گفتگوی خصوصی با پرسنل و گزارش‌های شخصی قدیمی</small></div><button class="s sm"${ck('chOpen', '')}>گفتگوها</button></div>` : ''}
+  ${PR.length ? `<div class="c">${ct('am', 'rep', 'گزارش‌های شخصی')}${PR.map(p => `<div style="margin:6px 0"><div class="r sp"><span><span class="b w">شخصی</span> ${e(UN(p.u))} · ${fd(p.day)}</span><button class="s sm"${ck('chOpen', p.u)}>پاسخ</button></div>${rpLong('pr' + p.id, p.t)}</div>`).join('<hr>')}</div>` : ''}
   ${R.map(r => {
     const x = rxo(r.id), ck2 = CKS.filter((c, i) => (r.ck || {})[i]).length, T = r.tasks || [], td = T.filter(t => t.res === 'y').length, ed = r.ed || [], fl = r.files || [];
     const bd = (k, cls, txt) => `<button class="bdg ${cls}${x.o && x.s[k] ? ' on' : ''}"${ck('rpB', r.id, k)}>${txt}</button>`;

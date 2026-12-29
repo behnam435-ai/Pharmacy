@@ -19,7 +19,7 @@ async function pbk(pw, saltHex) {
 }
 const same = (a, b) => { if (a.length !== b.length) return false; let r = 0; for (let i = 0; i < a.length; i++) r |= a.charCodeAt(i) ^ b.charCodeAt(i); return r === 0; };
 
-const OWN = { att: 'u', lv: 'u', rp: 'u', sh: 'u', pr: 'u', nt: 'to', tk: 'to' };   // owner field per collection
+const OWN = { att: 'u', lv: 'u', rp: 'u', sh: 'u', pr: 'u', pm: 'u', pmr: 'u', nt: 'to', tk: 'to' };   // owner field per collection
 const MAXD = 200000;                                                                 // max JSON size of one doc
 
 export async function handle({ request, env }) {
@@ -98,7 +98,7 @@ async function sync(url, me, DB) {
     const zp = zs.length ? zs.map((_, i) => '?' + (3 + i)).join(',') : '-1';
     sql += ` AND ( c='inv'
       OR (c='cfg' AND (id=?2 OR id='site'))
-      OR (c IN ('att','lv','rp','sh','pr','nt','tk') AND owner=?2)
+      OR (c IN ('att','lv','rp','sh','pr','pm','pmr','nt','tk') AND owner=?2)
       OR (c='ex' AND json_extract(d,'$.z') IN (${zp})) ${extra} )`;
     args.push(me.id, ...zs.map(Number));
   }
@@ -127,7 +127,23 @@ async function canWrite(me, cf, c, id, d, old, del, exists, DB) {
     case 'sh':                                   // the head of shift may classify other people's shortages (status only)
       if (old && cf.hd && old.u !== me.id) return d.u === old.u && d.n === old.n && !del;
       return d.u === me.id && (p.sh || cf.hd) && (!old || old.u === me.id);
-    case 'pr': return d.u === me.id && !old && !del;
+    case 'pr': return d.u === me.id && !old && !exists && !del;
+    case 'pm': {
+      if (old || exists || del) return false;
+      if (d.u !== me.id || d.from !== me.id) return false;
+      const keys = Object.keys(d), K = ['u', 'from', 't', 'r'];
+      if (!keys.every(k => K.includes(k))) return false;
+      if (typeof d.t !== 'string' || !d.t.trim() || d.t.length > 2000) return false;
+      if (d.r !== undefined && (typeof d.r !== 'string' || !d.r.trim() || d.r.length > 90)) return false;
+      return true;
+    }
+    case 'pmr': {
+      if (del) return false;
+      if (id !== 's_' + me.id || d.u !== me.id) return false;
+      const keys = Object.keys(d), K = ['u', 'at'];
+      if (!keys.every(k => K.includes(k))) return false;
+      return typeof d.at === 'number' && Number.isFinite(d.at) && d.at >= 0;
+    }
     case 'nt': return old ? (old.to === me.id && d.to === old.to && d.t === old.t && !del) : !del;
     case 'tk': {
       if (d.to === me.id && (!exists || (old && old.to === me.id)) && !del) return true;

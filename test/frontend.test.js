@@ -23,7 +23,7 @@ function load() {
     setTimeout: () => 0, clearTimeout() {}, setInterval: () => 0, clearInterval() {}, crypto: globalThis.crypto, confirm: () => true, prompt: () => '', alert() {},
     scrollTo() {}, fetch: () => Promise.reject(new Error('no net')), Notification: undefined,
   });
-  for (const f of ['core.js', 'tabs/staff.js', 'tabs/admin.js', 'tabs/expiry.js']) vm.runInContext(pub(f), ctx, { filename: f });
+  for (const f of ['core.js', 'tabs/staff.js', 'tabs/admin.js', 'tabs/expiry.js', 'tabs/chat.js']) vm.runInContext(pub(f), ctx, { filename: f });
   const run = (code) => vm.runInContext(code, ctx);
   return { run, ctx };
 }
@@ -1124,4 +1124,232 @@ test('کاربر جدید: یادداشت شیفت پیش‌فرض در فرم �
   assert.deepEqual(c.perm, { att: 1, lv: 1, rp: 1, ex: 1, sh: 1, vr: 0 });
   assert.deepEqual(c.zn, [1]);
   assert.equal(c.hd, 0); assert.equal(c.tb, 0); assert.equal(c.wm, 0);
+});
+
+test('گفتگوی گزارش‌های شخصی: یکپارچه‌سازی گزارش قدیمی pr در thread، ارسال پاسخ و نمایش نقل‌قول', () => {
+  const { run } = load();
+  setup(run, { id: 'admin', name: 'دکتر', role: 'admin' });
+  const now = Date.now();
+  doc(run, 'pr', 'p1', { u: 'sama', day: run('today()'), t: 'گزارش قدیمی سما' });
+  run(`D.pr.get('p1').ts = ${now - 60000}`);
+  const items = JSON.parse(run('JSON.stringify(chItems("sama"))'));
+  assert.equal(items.length, 1);
+  assert.equal(items[0].id, 'pr_p1');
+  assert.equal(items[0].leg, 1);
+  assert.equal(chUnreadSafe(run, 'sama', 'admin'), 1);
+
+  run(`F.chOpen('sama')`);
+  let html = run('V.chat()');
+  assert.match(html, /گزارش شخصی/);
+  assert.match(html, /گزارش قدیمی سما/);
+  assert.equal(chUnreadSafe(run, 'sama', 'admin'), 0);
+  assert.ok(run("G('pmr', 'a_sama')"));
+
+  // پاسخ مستقیم روی گزارش قدیمی
+  run(`F.chReply('pr_p1'); $('chm').value = 'پاسخ مدیر به گزارش'; F.chSend();`);
+  const all = JSON.parse(run('JSON.stringify(chItems("sama"))'));
+  assert.equal(all.length, 2);
+  assert.equal(all[1].from, 'admin');
+  assert.equal(all[1].r, 'pr_p1');
+  assert.equal(all[1].t, 'پاسخ مدیر به گزارش');
+  assert.equal(run("A('nt').length"), 0);
+  html = run('V.chat()');
+  assert.match(html, /class="chr"/);
+  assert.match(html, /گزارش قدیمی سما/);
+  assert.match(html, /پاسخ مدیر به گزارش/);
+});
+
+function chUnreadSafe(run, u, who) {
+  return run(`chUnread('${u}', '${who}')`);
+}
+
+test('گفتگوی گزارش‌های شخصی: جداکننده روزها (امروز/دیروز) و شمارنده خوانده‌نشده دوطرفه', () => {
+  const { run } = load();
+  setup(run, { id: 'sama', name: 'سما', role: 'staff' });
+  const t = run('today()'), y = run('addD(today(), -1)');
+  doc(run, 'pm', 'm1', { u: 'sama', from: 'admin', t: 'پیام دیروز مدیر' });
+  run(`D.pm.get('m1').ts = new Date('${y}T12:00:00').getTime()`);
+  doc(run, 'pm', 'm2', { u: 'sama', from: 'admin', t: 'پیام امروز مدیر' });
+  run(`D.pm.get('m2').ts = new Date('${t}T12:00:00').getTime()`);
+  assert.equal(run('chUnread("sama", "sama")'), 2);
+  assert.equal(run('chUnread("sama", "admin")'), 0);
+
+  // رندر V.chat بدون F.chOpen نباید pmr بنویسد (عاری از عارضه جانبی)
+  run(`S.tab = 'chat';`);
+  let html = run('V.chat()');
+  assert.equal(run("G('pmr', 's_sama')"), null);
+  assert.equal(run('chUnread("sama", "sama")'), 2);
+
+  // با باز کردن گفتگو از طرف سما، نشانگر s_sama به‌روز و unread صفر می‌شود
+  run(`F.chOpen('sama')`);
+  html = run('V.chat()');
+  assert.match(html, /class="ch-day"><span>دیروز<\/span>/);
+  assert.match(html, /class="ch-day"><span>امروز<\/span>/);
+  assert.equal(run('chUnread("sama", "sama")'), 0);
+  assert.ok(run("G('pmr', 's_sama')"));
+
+  // ارسال پیام جدید توسط سما باید برای مدیر خوانده‌نشده بسازد بدون ایجاد اعلان nt
+  run(`$('chm').value = 'پاسخ سما'; F.chSend();`);
+  assert.equal(run('chUnread("sama", "admin")'), 1);
+  assert.equal(run("A('nt').length"), 0);
+});
+
+test('گفتگوی گزارش‌های شخصی: حذف پیام و حذف تاریخچه فقط برای مدیر؛ پرسنل بی‌اثر است', () => {
+  const { run } = load();
+  setup(run, { id: 'sama', name: 'سما', role: 'staff' });
+  doc(run, 'pr', 'p1', { u: 'sama', day: run('today()'), t: 'گزارش اول' });
+  doc(run, 'pm', 'm1', { u: 'sama', from: 'sama', t: 'پیام دوم' });
+  doc(run, 'pm', 'm2', { u: 'sama', from: 'admin', t: 'پیام مدیر' });
+  run(`F.chOpen('sama')`);
+  let staffHtml = run('V.chat()');
+  assert.ok(!staffHtml.includes('data-c="chDel"'));
+  assert.ok(!staffHtml.includes('data-c="chClear"'));
+  run(`F.chDel('pm', 'm1'); F.chClear('sama');`);
+  assert.equal(run('chItems("sama").length'), 3);
+
+  // با نقش مدیر: حذف تکی و حذف کل تاریخچه کار می‌کند (نشانگر pmr دست‌نخورده می‌ماند)
+  run(`ME = { id: 'admin', name: 'دکتر', role: 'admin' }; F.chOpen('sama');`);
+  let admHtml = run('V.chat()');
+  assert.match(admHtml, /data-c="chDel"/);
+  assert.match(admHtml, /data-c="chClear"/);
+  run(`F.chDel('pm', 'm1')`);
+  assert.equal(run('chItems("sama").length'), 2);
+  assert.ok(!run("G('pm', 'm1')"));
+  run(`F.chClear('sama')`);
+  assert.equal(run('chItems("sama").length'), 0);
+  assert.ok(run("G('pmr', 'a_sama')"));
+});
+
+test('گفتگوی گزارش‌های شخصی: جستجو در فهرست گفتگوی مدیر بر اساس نام و متن پیام', () => {
+  const { run } = load();
+  setup(run, { id: 'admin', name: 'دکتر', role: 'admin' });
+  doc(run, 'pm', 'm1', { u: 'sama', from: 'sama', t: 'موجودی سرم قندی کم است' });
+  doc(run, 'pm', 'm2', { u: 'navid', from: 'navid', t: 'تحویل صندوق انجام شد' });
+  run(`S.chu = null; S.chq = '';`);
+  let html = run('V.chat()');
+  assert.match(html, /سما/);
+  assert.match(html, /نوید/);
+  run(`F.chQ('سرم قندی')`);
+  html = run('V.chat()');
+  assert.match(html, /سما/);
+  assert.ok(!html.includes('نوید'));
+  run(`F.chQ('نوید')`);
+  html = run('V.chat()');
+  assert.match(html, /نوید/);
+  assert.ok(!html.includes('سما'));
+});
+
+test('گفتگوی گزارش‌های شخصی: نقاط ورود در V.arp، V.dat و V.rp + حفظ تب فعال در منوی پایین', () => {
+  const { run } = load();
+  setup(run, { id: 'admin', name: 'دکتر', role: 'admin' });
+  doc(run, 'pr', 'p1', { u: 'sama', day: run('today()'), t: 'گزارش فوری' });
+  doc(run, 'pm', 'm1', { u: 'sama', from: 'sama', t: 'سلام مدیر' });
+  const arp = run('V.arp()');
+  assert.match(arp, /گفتگوها و گزارش‌های شخصی/);
+  assert.match(arp, /data-c="chOpen"/);
+  assert.match(arp, /پاسخ/);
+  run(`S.dtu = 'sama'`);
+  const dat = run('V.dat()');
+  assert.match(dat, /data-c="chOpen" data-a="\[&quot;sama&quot;\]"/);
+  assert.match(dat, /گفتگو/);
+  // تب فعال منوی پایین برای مدیر در chat باید arp باشد
+  run(`READY.chat = 1; READY.admin = 1; F.chOpen('sama'); render();`);
+  const admNav = run("$('app').innerHTML");
+  assert.match(admNav, /class="on" data-c="go" data-a="\[&quot;arp&quot;\]"/);
+
+  // در نمای پرسنل: V.rp کارت گفتگو با مدیر دارد، تکست‌اریا #pr ندارد، تب فعال rp است
+  run(`ME = { id: 'navid', name: 'نوید', role: 'staff' }; READY.staff = 1;`);
+  const rp = run('V.rp()');
+  assert.match(rp, /گفتگو با مدیر/);
+  assert.match(rp, /باز کردن گفتگو/);
+  assert.match(rp, /data-c="chOpen" data-a="\[&quot;navid&quot;\]"/);
+  assert.ok(!rp.includes('id="pr"'));
+  assert.equal(run('typeof F.spr'), 'undefined');
+  run(`F.chOpen('navid'); render();`);
+  const stNav = run("$('app').innerHTML");
+  assert.match(stNav, /class="on" data-c="go" data-a="\[&quot;rp&quot;\]"/);
+});
+
+test('گفتگوی گزارش‌های شخصی: اعتبارسنجی متن خالی یا بالای ۲۰۰۰ کاراکتر و پیش‌نویس کهنه در F.chSend', () => {
+  const { run } = load();
+  setup(run, { id: 'sama', name: 'سما', role: 'staff' });
+  run(`F.chOpen('sama')`);
+  // اگر تکست‌اریا خالی باشد، پیش‌نویس کهنه در S.chd نباید ارسال شود
+  run(`S.chd = 'قبلی'; $('chm').value = ''; F.chSend();`);
+  assert.equal(run("A('pm').length"), 0);
+  run(`$('chm').value = '   '; S.chd = '   '; F.chSend();`);
+  assert.equal(run("A('pm').length"), 0);
+  run(`$('chm').value = 'x'.repeat(2001); S.chd = 'x'.repeat(2001); F.chSend();`);
+  assert.equal(run("A('pm').length"), 0);
+  run(`$('chm').value = 'سلام'; S.chd = 'سلام'; F.chSend();`);
+  assert.equal(run("A('pm').length"), 1);
+  assert.equal(run("S.chd"), '');
+  assert.equal(run("$('chm').value"), '');
+});
+
+test('گفتگوی گزارش‌های شخصی: تیک خوانده‌شدن فقط پس از همگام‌سازی (!isDirty)، پیام حذف‌شده، حذف pr و ایزوله‌سازی پرسنل', () => {
+  const { run } = load();
+  setup(run, { id: 'sama', name: 'سما', role: 'staff' });
+  const now = Date.now();
+  // پیام محلیِ هنوز ارسال‌نشده (dirty) حتی با at <= peerCur نباید «خوانده شد» بگیرد
+  doc(run, 'pmr', 'a_sama', { u: 'sama', at: now + 50000 });
+  run(`$('chm').value = 'پیام محلی'; F.chSend();`);
+  const mid = run("A('pm')[0].id");
+  assert.equal(run(`isDirty('pm', '${mid}')`), true);
+  let html = run('V.chat()');
+  assert.ok(!html.includes('خوانده شد'));
+  run(`D.pm.get('${mid}').dirty = 0;`);
+  html = run('V.chat()');
+  assert.match(html, /✓✓ خوانده شد/);
+
+  // اگر S.chu برای پرسنل به کاربر دیگری ست شده باشد، باز هم فقط در thread خودش می‌بیند و می‌فرستد
+  doc(run, 'pm', 'n1', { u: 'navid', from: 'navid', t: 'پیام محرمانه نوید' });
+  run(`S.chu = 'navid'; $('chm').value = 'پیام سما به مدیر'; F.chSend();`);
+  html = run('V.chat()');
+  assert.ok(!html.includes('پیام محرمانه نوید'));
+  assert.ok(run("A('pm').some(m => m.u === 'sama' && m.t === 'پیام سما به مدیر')"));
+  assert.ok(!run("A('pm').some(m => m.u === 'navid' && m.from === 'sama')"));
+
+  // جایگزین «پیام حذف شده» وقتی هدف پاسخ حذف شده باشد، و پاک‌شدن S.chr نامعتبر هنگام ارسال/رندر
+  doc(run, 'pm', 'm_rep', { u: 'sama', from: 'admin', t: 'با رفرنس حذف‌شده', r: 'gone_id' });
+  run(`S.chr = 'gone_id';`);
+  html = run('V.chat()');
+  assert.match(html, /پیام حذف شده/);
+  assert.equal(run('S.chr'), null);
+  run(`S.chr = 'gone_id'; $('chm').value = 'بدون رفرنس معلق'; F.chSend();`);
+  assert.equal(run("A('pm').find(m => m.t === 'بدون رفرنس معلق').r"), undefined);
+
+  // مدیر می‌تواند گزارش قدیمی pr را با F.chDel('pr', id) حذف کند
+  run(`ME = { id: 'admin', name: 'دکتر', role: 'admin' };`);
+  doc(run, 'pr', 'p_old', { u: 'sama', day: run('today()'), t: 'گزارش قدیمی قابل حذف' });
+  run(`F.chOpen('sama'); F.chDel('pr', 'p_old');`);
+  assert.equal(run("G('pr', 'p_old')"), null);
+  assert.ok(!run('V.chat()').includes('گزارش قدیمی قابل حذف'));
+
+  // تغییر تب با F.go باید وضعیت موقت گفتگو را پاک کند
+  run(`F.chOpen('sama'); S.chd = 'پیش‌نویس'; S.chr = '${mid}'; S.chq = 'جستجو'; F.go('arp');`);
+  assert.equal(run('S.chu'), null);
+  assert.equal(run('S.chr'), null);
+  assert.equal(run('S.chd'), '');
+  assert.equal(run('S.chq'), '');
+  assert.equal(run('S.chsc'), 0);
+});
+
+test('گفتگوی گزارش‌های شخصی: pull وقتی تب chat باز است thread فعال را خوانده علامت می‌زند و scrollFlag فقط پس از open/send ست می‌شود', async () => {
+  const { run } = load();
+  setup(run, { id: 'admin', name: 'دکتر', role: 'admin' });
+  run(`READY.chat = 1; READY.admin = 1;`);
+  // شبیه‌سازی باز کردن گفتگو + دریافت پیام جدید از طریق pull()
+  run(`F.chOpen('sama');`);
+  assert.equal(run('S.chsc'), 0);
+  const incomingTs = Date.now() + 1000;
+  run(`navigator.onLine = true; api = async () => ({ users: USERS, docs: [{ c: 'pm', id: 'm_pull', d: { u: 'sama', from: 'sama', t: 'پیام از همگام‌سازی' }, ts: ${incomingTs}, del: 0 }], cursor: ${incomingTs}, more: false });`);
+  await run('pull()');
+  assert.equal(run("G('pmr', 'a_sama').at"), incomingTs);
+  assert.equal(run('chUnread("sama", "admin")'), 0);
+  // رندر ناشی از pull نباید flag اسکرول را ست کند
+  assert.equal(run('S.chsc'), 0);
+  // ارسال پیام باید scrollFlag را ست کند و render() آن را مصرف/صفر کند
+  run(`$('chm').value = 'سلام بعد از pull'; F.chSend();`);
+  assert.equal(run('S.chsc'), 0);
 });

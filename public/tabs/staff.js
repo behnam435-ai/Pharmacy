@@ -94,9 +94,10 @@ F.shs = (id, st) => {
   render();
 };
 V.rp = () => {
-  const hd = !!CF().hd, sub = G('rp', repId()), TL = myTasks();
+  const hd = !!CF().hd, sub = G('rp', repId()), TL = myTasks(), chUn = chUnread(ME.id, 'staff'), last = chLast(ME.id);
   S.c = S.c || newCash(); S.ck = S.ck || {}; S.fl = S.fl || [];
-  const pr = `<div class="c">${ct('co', 'usr', 'گزارش شخصی برای مدیر')}<small>مستقیم برای مدیر ارسال می‌شود</small><textarea id="pr" rows="2" placeholder="موضوع یا مشکلی که فقط مدیر ببیند"></textarea><button class="s"${ck('spr')}>ارسال مستقیم به مدیر</button></div>`;
+  const pv = last ? ((last.from === 'admin' ? 'مدیر: ' : 'شما: ') + last.t.slice(0, 64) + (last.t.length > 64 ? '…' : '')) : 'پیام‌های شخصی شما مستقیم برای مدیر ارسال می‌شود';
+  const pr = `<div class="c">${ct('co', 'usr', 'گفتگو با مدیر', chUn ? `<span class="ch-badge">${fa(chUn)} پیام جدید</span>` : '')}<small>${e(pv)}</small><div class="r" style="margin-top:8px"><button class="s"${ck('chOpen', ME.id)}>باز کردن گفتگو</button></div></div>`;
   if (sub && !S.edit) return `<h2>گزارش شبانه</h2><div class="c"><span class="b">ارسال شد</span> ${fd(today())}<br>${e(sub.nt) || '—'}${(sub.ed || []).length ? '<br><span class="b w">ویرایش‌شده</span>' : ''}${sub.cash ? cashH(sub.cash) : ''}${(sub.files || []).length ? '<br>' + fileLinks(sub.files) : ''}<br><button class="s"${ck('edr')}>ویرایش گزارش</button></div>${pr}`;
   return `<h2>گزارش شبانه · ${fd(today())}</h2>
   ${hd ? `<div class="c">${ct('bl', 'wal', 'صندوق (' + unit() + ')')}
@@ -133,7 +134,6 @@ F.mv = (id, d) => {
   toast('وظیفه به ' + fd(d) + ' منتقل شد'); render();
 };
 F.edr = () => { const s = G('rp', repId()); if (s && s.cash) S.c = JSON.parse(JSON.stringify(s.cash)); S.ck = { ...(s.ck || {}) }; S.fl = [...(s.files || [])]; S.edit = 1; render(); };
-F.spr = () => { const t = $('pr').value.trim(); if (!t) return; put('pr', uid(), { u: ME.id, day: today(), t }); nf('admin', 'گزارش شخصی از ' + ME.name); $('pr').value = ''; toast('گزارش شخصی برای مدیر ارسال شد'); };
 F.sb = () => {
   const tl = myTasks();
   if (tl.some(x => !x.res)) return toast('وضعیت همه‌ی وظایف را مشخص کنید');

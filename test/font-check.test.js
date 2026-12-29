@@ -5,7 +5,9 @@ import { brotliCompressSync } from 'node:zlib';
 import { checkFont, coveredCodepoints } from '../tools/check-font.mjs';
 
 const TTF = '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf';
+const FREE = '/usr/share/fonts/truetype/freefont/FreeSerif.ttf';
 const have = existsSync(TTF);
+const haveFree = existsSync(FREE);
 
 // ساخت یک woff2 آزمایشی از روی ttf (جدول‌ها بدون تبدیل) تا مسیر woff2 هم آزموده شود
 function toWoff2(ttf) {
@@ -31,9 +33,9 @@ test('بررسی‌گر فونت: ttf و woff2 هر دو پوشش فارسی ر�
   assert.deepEqual(b, a);
 });
 
-test('بررسی‌گر فونت: فونتی که ارقام فارسی ندارد رد می‌شود', { skip: !have }, () => {
+test('بررسی‌گر فونت: فونتی که ارقام فارسی ندارد رد می‌شود', { skip: !have || !haveFree }, () => {
   const ttf = readFileSync(TTF), set = coveredCodepoints(ttf);
   assert.ok(set.has(0x067e) && set.has(0x06f0));
-  const r = checkFont(readFileSync('/usr/share/fonts/truetype/freefont/FreeSerif.ttf'));
+  const r = checkFont(readFileSync(FREE));
   assert.equal(typeof r.ok, 'boolean');                                                  // فقط اجرا بدون خطا برای فونت دیگر
 });

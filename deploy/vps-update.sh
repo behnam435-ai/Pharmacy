@@ -84,7 +84,12 @@ say "۵) نوشتن اطلاعات نسخه و نصب برنامه"
   const [file, version, tag, commit] = process.argv.slice(1);
   fs.writeFileSync(file, JSON.stringify({ version, tag, commit: commit || null }, null, 2) + "\n");
 ' "$SRC/RELEASE.json" "$VERSION" "$TAG" "$COMMIT"
-bash "$SRC/deploy/install.sh"
+# محتوای APP_DIR فقط کد برنامه است (داده‌ها در DATA_DIR و تنظیمات در ENV_FILE هستند).
+# پاک‌کردن کد قبلی جلوی باقی‌ماندن فایل‌های حذف‌شده در نسخهٔ جدید را می‌گیرد؛ نسخهٔ قبلی در ROLLBACK_ARCHIVE ذخیره شده است.
+if [ -d "$APP_DIR" ]; then find "$APP_DIR" -mindepth 1 -maxdepth 1 -exec rm -rf {} +; fi
+if ! bash "$SRC/deploy/install.sh"; then
+  echo "هشدار: deploy/install.sh با خطا تمام شد؛ بررسی سلامت و بازگشت ادامه دارد." >&2
+fi
 
 say "۶) بررسی سلامت و نسخهٔ در حال اجرا"
 PORT="$(grep -E '^PORT=' "$ENV_FILE" 2>/dev/null | tail -1 | cut -d= -f2 || true)"

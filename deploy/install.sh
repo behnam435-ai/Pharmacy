@@ -12,7 +12,7 @@ NODE_TARBALL="${1:-}"
 say() { echo -e "\n== $* =="; }
 [ "$(id -u)" = 0 ] || { echo "این اسکریپت را با root اجرا کنید."; exit 1; }
 
-node_ok() { command -v node >/dev/null 2>&1 && node -e 'const [a,b]=process.versions.node.split(".").map(Number);process.exit(a>22||(a===22&&b>=13)?0:1)'; }
+node_ok() { command -v node >/dev/null 2>&1 && node -e 'const [a,b]=process.versions.node.split(".").map(Number);process.exit(a>22||(a===22&&b>=24)?0:1)'; }
 
 say "۱) Node.js (نسخه ۲۲ یا بالاتر)"
 if node_ok; then echo "Node آماده است: $(node -v)"

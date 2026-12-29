@@ -40,7 +40,13 @@ jobs:
           if ! printf '%s' "$TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
             echo "Invalid tag: $TAG" >&2; exit 1
           fi
-          git archive --format=tar.gz --prefix=pharmacy-merged/ -o /tmp/pharmacy-release.tar.gz "$TAG"
+          VERSION="${TAG#v}"
+          PKG_VERSION="$(node -p "require('./package.json').version")"
+          if [ "$PKG_VERSION" != "$VERSION" ]; then
+            echo "package.json version ($PKG_VERSION) does not match tag ($TAG)" >&2; exit 1
+          fi
+          git archive --format=tar.gz --prefix=pharmacy-merged/ -o /tmp/pharmacy-release.tar.gz HEAD
+          echo "RELEASE_COMMIT=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
       - name: Configure SSH
         env:
           VPS_HOST: ${{ secrets.VPS_HOST }}
@@ -70,5 +76,5 @@ jobs:
           SCP="scp -i ~/.ssh/id_deploy -P $VPS_PORT -o StrictHostKeyChecking=yes -o ConnectTimeout=20"
           REMOTE="/tmp/pharmacy-release-${TAG}.tar.gz"
           $SCP /tmp/pharmacy-release.tar.gz "$VPS_USER@$VPS_HOST:$REMOTE"
-          $SSH "$VPS_USER@$VPS_HOST" "bash -s -- '$TAG' '$REMOTE' '${{ github.sha }}'" < deploy/vps-update.sh
+          $SSH "$VPS_USER@$VPS_HOST" "bash -s -- '$TAG' '$REMOTE' '$RELEASE_COMMIT'" < deploy/vps-update.sh
           $SSH "$VPS_USER@$VPS_HOST" "rm -f '$REMOTE'"

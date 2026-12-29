@@ -35,8 +35,8 @@ fi
 NODE_BIN="$(command -v node || true)"
 [ -n "$NODE_BIN" ] || [ ! -x /usr/local/bin/node ] || NODE_BIN=/usr/local/bin/node
 [ -n "$NODE_BIN" ] || die "Node.js پیدا نشد؛ ابتدا طبق docs/vps-guide.html نسخهٔ ۲۲ را نصب کنید."
-"$NODE_BIN" -e 'const [a,b]=process.versions.node.split(".").map(Number);process.exit(a>22||(a===22&&b>=13)?0:1)' \
-  || die "Node.js باید ۲۲.۱۳ یا بالاتر باشد (الان: $($NODE_BIN -v))."
+"$NODE_BIN" -e 'const [a,b]=process.versions.node.split(".").map(Number);process.exit(a>22||(a===22&&b>=24)?0:1)' \
+  || die "Node.js باید ۲۲.۲۴ یا بالاتر باشد (الان: $($NODE_BIN -v))."
 
 STAGE="$(mktemp -d /tmp/pharmacy-deploy.XXXXXX)"
 ROLLBACK_ARCHIVE=""

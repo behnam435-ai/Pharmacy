@@ -420,18 +420,18 @@ const CHECKS = [
         if (m) osName = m[1];
       } catch { /* ignore */ }
       const parts = process.versions.node.split('.').map(Number);
-      const nodeOk = parts[0] > 22 || (parts[0] === 22 && parts[1] >= 13);
+      const nodeOk = parts[0] > 22 || (parts[0] === 22 && parts[1] >= 24);
       const uid = typeof process.getuid === 'function' ? process.getuid() : -1;
       const status = !nodeOk ? 'fail' : (uid !== 0 ? 'warn' : 'ok');
       const summary = !nodeOk
-        ? `نسخه Node.js (${process.version}) قدیمی‌تر از 22.13 است`
+        ? `نسخه Node.js (${process.version}) قدیمی‌تر از 22.24 است`
         : (uid !== 0 ? 'سیستم پایه سالم است؛ برای بررسی کامل‌تر با sudo اجرا کنید' : 'اطلاعات پایه سیستم سالم است');
       const details = [
         `سیستم‌عامل: ${osName}`, `معماری: ${os.arch()}`, `میزبان: ${os.hostname()}`,
         `Node.js: ${process.version}`, `کاربر اجراکننده: ${os.userInfo().username} (uid ${uid})`,
         `مدت روشن بودن: ${(os.uptime() / 3600).toFixed(1)} ساعت`, `زمان سرور: ${new Date().toISOString()}`,
       ].join('\n');
-      const fix = !nodeOk ? 'Node.js 22.13 یا بالاتر را نصب کنید.' : (uid !== 0 ? 'برای دیدن همه بررسی‌ها: sudo node tools/doctor.mjs' : '');
+      const fix = !nodeOk ? 'Node.js 22.24 یا بالاتر را نصب کنید.' : (uid !== 0 ? 'برای دیدن همه بررسی‌ها: sudo node tools/doctor.mjs' : '');
       return R(status, summary, details, fix);
     },
   },

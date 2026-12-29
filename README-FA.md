@@ -1,6 +1,6 @@
 # اپ یکپارچه‌ی داروخانه — مرحله ۱: اسکلت
 
-سرور Node.js بدون وابستگی خارجی (فقط Node ≥ 22.13) + دو فایل SQLite (`pharmacy.db`، `finance.db`). هیچ بخشی به Cloudflare وابسته نیست.
+سرور Node.js بدون وابستگی خارجی (فقط Node ≥ 22.24) + دو فایل SQLite (`pharmacy.db`، `finance.db`). هیچ بخشی به Cloudflare وابسته نیست.
 
 ## اجرا و تست (روی هر سیستم با Node 22)
 ```

@@ -6,7 +6,7 @@ This repository is the `pharmacy-merged` Node.js application. It combines the ph
 
 Verified from the supplied project snapshot:
 - Node.js project using ES modules (`"type": "module"`).
-- `engines.node` is `>=22.13`.
+- `engines.node` is `>=22.24`.
 - Start command: `node server/index.js`.
 - Test command: `node --test "test/**/*.test.js"`.
 - Main server entry: `server/index.js`.
@@ -90,7 +90,7 @@ For these areas:
 
 ## 7. Tests and commands
 
-Use Node.js `>=22.13`. There is no external dependency (`node_modules` not required).
+Use Node.js `>=22.24`. There is no external dependency (`node_modules` not required).
 
 - Start: `npm start` (`node server/index.js`)
 - Tests (full): `npm test` (`node --test "test/**/*.test.js"`)
@@ -121,7 +121,7 @@ Do not run `npm run init`, backup/restore, migration, import, or deployment scri
 
 - `.github/workflows/deploy-vps.yml` deploys a successful Release to the VPS over SSH by running `deploy/vps-update.sh` on the server.
 - Automatic deployment only runs after the repository variable `AUTO_DEPLOY` is set to `true` and secrets `VPS_HOST`, `VPS_USER`, `VPS_SSH_KEY` (optional: `VPS_PORT`, `VPS_KNOWN_HOSTS`) are configured. Manual deploy uses the workflow's `workflow_dispatch` with a tag.
-- Server assumptions: Ubuntu server installed per `docs/vps-guide.html` (`/opt/pharmacy-merged`, `/var/lib/pharmacy-merged`, systemd service `pharmacy`, Node `>=22.13`, `/etc/pharmacy-merged.env`).
+- Server assumptions: Ubuntu server installed per `docs/vps-guide.html` (`/opt/pharmacy-merged`, `/var/lib/pharmacy-merged`, systemd service `pharmacy`, Node `>=22.24`, `/etc/pharmacy-merged.env`).
 - `deploy/vps-update.sh <tag> <archive.tar.gz> [commit]` must run as root. It validates the archive version, runs tests in staging, backs up production data with `tools/backup.mjs`, saves the previous code for rollback, runs `deploy/install.sh`, verifies `/healthz` and `/version`, and rolls back the code automatically if verification fails.
 - Never deploy uncommitted code or a tag with failing tests. Never delete or overwrite `/var/lib/pharmacy-merged` data. Database migrations are high-risk; if a deployment runs a migration, code rollback alone may not be sufficient.
 - Detailed activation steps: `docs/auto-deploy.md`.

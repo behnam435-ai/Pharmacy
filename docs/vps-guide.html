@@ -147,10 +147,115 @@ DATA_DIR=/var/lib/pharmacy-merged runuser -u pharmacy -- node tools/set-password
 <li>مدیر تب «مالی» را ببیند و غیرمدیر نبیند؛ گزارش شبانه‌ی مسئول شیفت، فروش همان روز را در مالی ← فروش بسازد.</li>
 </ol><div class="note">اگر اعلان پوش روی گوشی نرسید، به معنی خراب‌بودن اپ نیست: پیام از سرویس خود مرورگر (مثل FCM گوگل) عبور می‌کند و ممکن است از سرور ایران یا روی شبکه‌ی شما محدود باشد. اعلان درون‌برنامه همچنان کار می‌کند. نتیجه‌ی تست را بگویید تا بررسی کنیم.</div></section>
 <section class="card" id="s10"><h2><span class="n">۱۰</span>نگهداری</h2><h3>لاگ و ری‌استارت</h3><div class="code"><div class="bar"><span>سرور</span><button>کپی</button></div><pre>journalctl -u pharmacy -n 50 --no-pager
-systemctl restart pharmacy</pre></div><h3>به‌روزرسانی برنامه</h3><p>نسخه‌ی جدید <code class="i">pharmacy-merged.tar.gz</code> را با scp بفرستید و:</p><div class="code"><div class="bar"><span>سرور</span><button>کپی</button></div><pre>cd /root
+systemctl restart pharmacy</pre></div><h3>به‌روزرسانی برنامه (قدم‌به‌قدم)</h3>
+<p>این بخش فقط دستورالعمل است؛ این مراحل روی سرور production اجرا و تأیید نشده‌اند. مسیرها و نام‌ها مطابق همین راهنماست: <code class="i">APP_DIR=/opt/pharmacy-merged</code>، <code class="i">DATA_DIR=/var/lib/pharmacy-merged</code>، نام سرویس <code class="i">pharmacy</code>، فایل تنظیمات <code class="i">/etc/pharmacy-merged.env</code> و کاربر سرویس <code class="i">pharmacy</code>.</p>
+<div class="note"><b>راهنمای برچسب کادرها در همین بخش:</b>
+<ul>
+<li><b>کامپیوتر شما (Terminal / VS Code)</b>: دستور روی مک/کامپیوتر خودتان و <b>بیرون از SSH</b> اجرا می‌شود.</li>
+<li><b>سرور (SSH)</b>: بعد از زدن <code class="i">ssh root@<span class="v ph" data-v="ip">IP-SERVER</span></code> و دیدن پیام خوش‌آمد سرور، داخل همان پنجره‌ی SSH اجرا می‌شود.</li>
+<li><b>مرورگر</b>: روی مک یا گوشی کاربران؛ فقط برای باز کردن آدرس سایت.</li>
+</ul>
+<b>نکته‌ی مهم:</b> <code class="i">scp</code> همیشه روی کامپیوتر شما (بیرون از SSH) اجرا می‌شود، ولی <code class="i">tar</code>، <code class="i">bash deploy/install.sh</code>، <code class="i">systemctl</code> و <code class="i">journalctl</code> داخل SSH روی سرور اجرا می‌شوند.</div>
+
+<h3>ساخت بستهٔ جدید روی مک (کامپیوتر شما)</h3>
+<p>فایل <code class="i">pharmacy-merged.tar.gz</code> که روی سرور در <code class="i">/root/</code> است، بستهٔ نسخهٔ قبلی (همان بسته‌ای که قبلاً فرستاده شده) است. برای هر نسخهٔ جدید باید بسته را دوباره روی مک از پوشهٔ به‌روزشده بسازید و بفرستید؛ استخراج دوبارهٔ همان بستهٔ قدیمی روی سرور فقط همان نسخهٔ قدیمی را نصب می‌کند.</p>
+<div class="note">اگر تغییرات فقط در پوشهٔ <code class="i">docs/</code> باشد، رفتار اپ عوض نمی‌شود؛ ولی اگر می‌خواهید مستندات (مثل همین راهنما) و نسخهٔ پوشه روی سرور هم به‌روز شود، یا تغییر کد جدیدی در پوشه هست، باید بستهٔ جدید بسازید و بفرستید.</div>
+<p>دستور ساخت بسته را روی مک، <b>بیرون از SSH</b>، از پوشهٔ والدِ پوشهٔ پروژه بزنید. نام پوشهٔ پروژه باید دقیقاً <code class="i">pharmacy-merged</code> باشد تا ساختار داخل tar درست شود (<code class="i">pharmacy-merged/...</code>). مسیر نمونه را با مسیر واقعی پوشهٔ والد عوض کنید:</p>
+<div class="code"><div class="bar"><span>کامپیوتر شما (Terminal / VS Code)</span><button>کپی</button></div><pre>cd /path/to/folder-containing
+tar --exclude='pharmacy-merged/data' \
+    --exclude='pharmacy-merged/node_modules' \
+    --exclude='pharmacy-merged/*.db' \
+    --exclude='pharmacy-merged/*.db-wal' \
+    --exclude='pharmacy-merged/*.db-shm' \
+    --exclude='*.DS_Store' \
+    --exclude='pharmacy-merged/.opencode' \
+    -czf "$HOME/Downloads/pharmacy-merged.tar.gz" pharmacy-merged</pre></div>
+<p>اگر فایل <code class="i">pharmacy-merged.tar.gz</code> از قبل در <code class="i">~/Downloads</code> وجود دارد، اول آن را با نام دیگری نگه دارید (مثلاً <code class="i">pharmacy-merged-old.tar.gz</code>) یا نام فایل خروجی را عوض کنید؛ در غیر این صورت <code class="i">tar</code> فایل قبلی را بازنویسی می‌کند.</p>
+<div class="warn"><b>هرگز</b> فایل‌های <code class="i">newpharmacy.db</code> و <code class="i">newfinance.db</code>، پوشهٔ <code class="i">data/</code> و پوشهٔ <code class="i">node_modules/</code> را داخل بسته نگذارید. فایل‌های <code class="i">.db</code> واقعی حاوی هش رمز کاربران و دادهٔ واقعی هستند و نباید در tar یا روی سرور کپی شوند. خط‌های <code class="i">--exclude</code> در دستور بالا همین کار را انجام می‌دهند؛ آن‌ها را حذف نکنید.</div>
+<p>بعد از ساخت، روی مک بررسی کنید که بسته درست است و فایل‌های ممنوعه داخلش نیستند:</p>
+<div class="code"><div class="bar"><span>کامپیوتر شما (Terminal / VS Code)</span><button>کپی</button></div><pre>tar -tzf "$HOME/Downloads/pharmacy-merged.tar.gz" | head -20
+tar -tzf "$HOME/Downloads/pharmacy-merged.tar.gz" | grep -E '(^|/)(newpharmacy|newfinance)\.db($|-)|/data/|/node_modules/' || echo "OK: no db/data/node_modules in archive"</pre></div>
+<p>خروجی دستور اول باید با <code class="i">pharmacy-merged/</code> شروع شود. دستور دوم نباید چیزی پیدا کند و باید <code class="i">OK: no db/data/node_modules in archive</code> چاپ شود؛ اگر خطی از فایل‌های ممنوعه چاپ شد، آن بسته را نفرستید.</p>
+<p>بعد از ساخت و بررسی، بسته را طبق <b>گام ۱</b> در همین بخش با <code class="i">scp</code> به سرور بفرستید. توجه کنید در گام ۱ منظور از <code class="i">~/Downloads/pharmacy-merged.tar.gz</code> همین فایل تازه‌ساخته‌شده روی مک است، نه فایل قدیمی که از قبل روی سرور در <code class="i">/root/</code> مانده است.</p>
+
+<h3>گام ۰ — کامپیوتر شما: آماده‌کردن بسته‌ی نسخه‌ی جدید</h3>
+<p>بسته‌ی جدید <code class="i">pharmacy-merged.tar.gz</code> را طبق بخش «ساخت بستهٔ جدید روی مک» در بالا روی مک بسازید (یا اگر از قبل ساخته‌اید، همان را آماده داشته باشید؛ روی مک معمولاً در <code class="i">~/Downloads</code> است). بسته‌ای که از قبل روی سرور در <code class="i">/root/</code> است، نسخه‌ی قبلی است و استخراج دوبارهٔ همان، نسخه‌ی جدید را نصب نمی‌کند. <b>هیچ‌وقت</b> پوشه‌ی داده‌ی سرور <code class="i">/var/lib/pharmacy-merged</code> را دستی ویرایش یا با فایل دیگری جایگزین نکنید؛ به‌روزرسانی برنامه نباید به فایل‌های داده دست بزند.</p>
+
+<h3>گام ۱ — کامپیوتر شما: فرستادن بسته با scp (خارج از SSH)</h3>
+<p>این دستور را در Terminal مک، وقتی <b>وارد SSH نشده‌اید</b>، بزنید. اگر فایل جای دیگری است، مسیر <code class="i">~/Downloads/...</code> را با مسیر واقعی عوض کنید:</p>
+<div class="code"><div class="bar"><span>کامپیوتر شما (Terminal / VS Code)</span><button>کپی</button></div><pre>scp ~/Downloads/pharmacy-merged.tar.gz root@<span class="v ph" data-v="ip">IP-SERVER</span>:/root/</pre></div>
+<p>اگر رمز root را پرسید، همان رمز سرور را وارد کنید (موقع تایپ رمز چیزی نشان داده نمی‌شود، طبیعی است).</p>
+
+<h3>گام ۲ — سرور: وارد شدن با SSH</h3>
+<p>این دستور را هم روی کامپیوتر خودتان می‌زنید تا وارد سرور شوید. از اینجا به بعد، همه‌ی کادرهای «سرور (SSH)» داخل همین پنجره اجرا می‌شوند. اگر همین حالا داخل SSH هستید، این گام را رد کنید.</p>
+<div class="code"><div class="bar"><span>کامپیوتر شما (Terminal / VS Code)</span><button>کپی</button></div><pre>ssh root@<span class="v ph" data-v="ip">IP-SERVER</span></pre></div>
+<p>بعد از دیدن پیام خوش‌آمد سرور، یعنی داخل SSH هستید.</p>
+
+<h3>گام ۳ — سرور: پشتیبان‌گیری سازگار قبل از به‌روزرسانی</h3>
+<p>قبل از هر به‌روزرسانی یک پشتیبان تازه بگیرید. این دستور سرویس را متوقف نمی‌کند و از <code class="i">VACUUM INTO</code> استفاده می‌کند:</p>
+<div class="code"><div class="bar"><span>سرور (SSH)</span><button>کپی</button></div><pre>cd /opt/pharmacy-merged
+runuser -u pharmacy -- env DATA_DIR=/var/lib/pharmacy-merged node tools/backup.mjs
+ls -la /var/lib/pharmacy-merged/backups</pre></div>
+<p>پشتیبان شبانه به‌طور خودکار هم در همین پوشه ساخته می‌شود (ساعت ۳:۳۰ بامداد، ۱۴ نسخه‌ی آخر)، ولی قبل از هر به‌روزرسانی یک نسخه‌ی تازه بگیرید.</p>
+<div class="warn">روی فایل‌های زنده‌ی <code class="i">pharmacy.db</code> و <code class="i">finance.db</code> دستور <code class="i">cp</code> نزنید و در حالی که سرویس روشن است فایل‌های <code class="i">-wal</code> و <code class="i">-shm</code> را حذف یا جابه‌جا نکنید. پشتیبان امن همان <code class="i">tools/backup.mjs</code> است.</div>
+<p>اگر خواستید از <code class="i">vapid.json</code> هم یک کپی خصوصی بگیرید، مثلاً با <code class="i">install -m 600 /var/lib/pharmacy-merged/vapid.json "/root/vapid-backup-$(date +%F).json"</code>. این فایل کلید خصوصی Push است؛ آن را خصوصی نگه دارید و محتوایش را هرگز چاپ یا برای کسی نفرستید. (وجود این فایل اختیاری است.)</p>
+
+<h3>گام ۴ — سرور: باز کردن بسته‌ی جدید در /root</h3>
+<div class="code"><div class="bar"><span>سرور (SSH)</span><button>کپی</button></div><pre>cd /root
 tar -xzf pharmacy-merged.tar.gz
-cd pharmacy-merged
-bash deploy/install.sh</pre></div><p>داده‌ها و تنظیمات HTTPS دست نمی‌خورد.</p><h3>پشتیبان</h3><p>هر شب خودکار در <code class="i">/var/lib/pharmacy-merged/backups</code> ذخیره می‌شود (۱۴ نسخه‌ی آخر). هر چند وقت یک بار یک نسخه را به کامپیوتر خودتان بیاورید (روی کامپیوتر خودتان):</p><div class="code"><div class="bar"><span>Terminal</span><button>کپی</button></div><pre>scp -r root@<span class="v ph" data-v="ip">IP-SERVER</span>:/var/lib/pharmacy-merged/backups ~/Downloads/pharmacy-backups</pre></div><h3>بازنشانی رمز یک کاربر</h3><div class="code"><div class="bar"><span>سرور</span><button>کپی</button></div><pre>cd /opt/pharmacy-merged
+ls /root/pharmacy-merged/deploy/install.sh</pre></div>
+<p>این دستور بسته را در <code class="i">/root/pharmacy-merged</code> باز می‌کند و فعلاً به <code class="i">/opt/pharmacy-merged</code> (برنامه‌ی نصب‌شده) و <code class="i">/var/lib/pharmacy-merged</code> (داده‌ها) کاری ندارد. اگر پوشه‌ی قدیمی <code class="i">/root/pharmacy-merged</code> وجود داشته باشد و tar فایل‌های آن را بازنویسی کند، اشکالی ندارد؛ آن فقط فایل‌های موقت staging است.</p>
+<p>خروجی <code class="i">ls</code> باید مسیر <code class="i">/root/pharmacy-merged/deploy/install.sh</code> را نشان بدهد. اگر خطای <code class="i">No such file or directory</code> داد، ادامه ندهید؛ بسته ناقص است.</p>
+
+<h3>گام ۵ — سرور: اجرای نصب‌کننده/به‌روزرسان</h3>
+<div class="code"><div class="bar"><span>سرور (SSH)</span><button>کپی</button></div><pre>cd /root/pharmacy-merged
+bash deploy/install.sh</pre></div>
+<p>اسکریپت <code class="i">deploy/install.sh</code> این کارها را انجام می‌دهد:</p>
+<ul>
+<li>فایل‌های برنامه را در <code class="i">/opt/pharmacy-merged</code> کپی می‌کند و پوشه‌های <code class="i">./data</code> و <code class="i">./node_modules</code> را کنار می‌گذارد.</li>
+<li>پوشه‌ی داده <code class="i">/var/lib/pharmacy-merged</code> را دست‌نخورده نگه می‌دارد (فقط مالکیت و دسترسی آن را برای کاربر <code class="i">pharmacy</code> تنظیم می‌کند).</li>
+<li>اگر فایل <code class="i">/etc/pharmacy-merged.env</code> از قبل وجود داشته باشد، آن را تغییر نمی‌دهد و بازنویسی نمی‌کند.</li>
+<li>فایل سرویس <code class="i">pharmacy.service</code> را دوباره می‌نویسد، <code class="i">daemon-reload</code> می‌کند و سرویس را ری‌استارت می‌کند.</li>
+<li>در پایان سلامت اپ را با <code class="i">/healthz</code> بررسی می‌کند و در صورت موفقیت <b>«اپ بالا است ✓»</b> چاپ می‌کند.</li>
+</ul>
+<p>این اسکریپت به Caddy، تنظیمات HTTPS یا گواهی‌ها دست نمی‌زند. اگر HTTPS فعال است، Caddy مثل قبل به اپ روی همان پورتی که در <code class="i">/etc/pharmacy-merged.env</code> آمده پروکسی می‌کند (معمولاً <code class="i">PORT=3000</code>، <code class="i">HOST=127.0.0.1</code>، <code class="i">TRUST_PROXY=1</code>).</p>
+<div class="warn">برای به‌روزرسانی معمولی <code class="i">deploy/migrate.sh</code> را اجرا نکنید؛ آن اسکریپت فقط برای وارد کردن خروجی SQL اپ‌های قدیمی است.</div>
+
+<h3>گام ۶ — سرور: بررسی بعد از به‌روزرسانی</h3>
+<div class="code"><div class="bar"><span>سرور (SSH)</span><button>کپی</button></div><pre>systemctl is-active pharmacy
+systemctl status pharmacy --no-pager
+sudo journalctl -u pharmacy -n 50 --no-pager</pre></div>
+<p>خروجی دستور اول باید <code class="i">active</code> باشد. لاگ‌ها را برای خطا بررسی کنید، ولی متن لاگ را عمومی منتشر نکنید؛ ممکن است شامل اطلاعات عملیاتی باشد.</p>
+<p>بررسی سلامت داخلی با خواندن پورت از فایل env:</p>
+<div class="code"><div class="bar"><span>سرور (SSH)</span><button>کپی</button></div><pre>PORT=$(grep -E '^PORT=' /etc/pharmacy-merged.env | cut -d= -f2)
+curl -fsS "http://127.0.0.1:${PORT:-80}/healthz"; echo</pre></div>
+<p>اگر HTTPS فعال است، بررسی کامل HTTPS را هم بزنید (به‌جای دامنه‌ی نمونه، دامنه‌ی خودتان):</p>
+<div class="code"><div class="bar"><span>سرور (SSH)</span><button>کپی</button></div><pre>cd /opt/pharmacy-merged
+bash deploy/check-https.sh <span class="v ph" data-v="domain">example.ir</span></pre></div>
+
+<h3>گام ۷ — سرور: بررسی وضعیت مهاجرت و داده (فقط‌خواندنی)</h3>
+<p>سازگاری schema نسخه‌ی فعلی: مهاجرت‌های ثبت‌شده در <code class="i">app_migrations</code> باید شامل این‌ها باشند: داروخانه <code class="i">0001_init.sql</code>، <code class="i">0002_presence.sql</code>، <code class="i">0003_push.sql</code> و مالی <code class="i">0001_init.sql</code>، <code class="i">0002_login_attempts.sql</code>، <code class="i">0003_inventory.sql</code>، <code class="i">0004_sales_methods.sql</code>.</p>
+<p>اگر بسته‌ی جدید یک فایل مهاجرت تازه داشته باشد، اولین بار که سرویس به‌روزشده بالا بیاید خودکار اعمال می‌شود؛ بعد از آن بدون پشتیبان دیتابیس بسته‌ی قدیمی‌تر را نصب نکنید.</p>
+<p>برای مقایسه‌ی تعداد رکوردها قبل و بعد می‌توانید اسکریپت فقط‌خواندنی بخش ۱۳ سند <a href="db-compatibility-audit.html#sec-13">ممیزی سازگاری دیتابیس</a> را اجرا کنید؛ یا حداقل مطمئن شوید <code class="i">/var/lib/pharmacy-merged/pharmacy.db</code> و <code class="i">finance.db</code> سر جایشان هستند. هیچ فایل داده‌ای را پاک نکنید.</p>
+
+<h3>گام ۸ — مرورگر (مک یا گوشی کاربران): بررسی نهایی</h3>
+<p>این گام دیگر Terminal/SSH نیست؛ فقط مرورگر است. آدرس سایت را باز کنید (به‌جای دامنه‌ی نمونه، دامنه‌ی واقعی):</p>
+<div class="code"><div class="bar"><span>مرورگر</span><button>کپی</button></div><pre>https://<span class="v ph" data-v="domain">example.ir</span></pre></div>
+<p>صفحه را کامل دوباره بارگذاری کنید (در مک <b>⌘ + Shift + R</b>). اگر اپ نصب‌شده (PWA) نسخه‌ی قدیمی را نشان می‌دهد، آن را ببندید و دوباره باز کنید؛ گاهی دو بار لازم است.</p>
+<ul>
+<li>قبل از به‌روزرسانی/ری‌استارت از کارکنان بخواهید هر مورد آفلاین در انتظار را با «ثبت و ارسال» بفرستند.</li>
+<li>بعد از به‌روزرسانی به آن‌ها بگویید اپ را دوباره باز کنند.</li>
+<li>ورود، نمای مدیر، تب «مالی»، گزارش‌ها و بقیه‌ی بخش‌ها را بررسی کنید.</li>
+</ul>
+<div class="note">تمام گام‌های ۱ تا ۷ در Terminal/SSH بودند؛ این گام فقط در مرورگر انجام می‌شود.</div>
+
+<h3>گام ۹ (اختیاری) — کامپیوتر شما: آوردن پشتیبان‌ها به مک</h3>
+<p>اگر خواستید نسخه‌های پشتیبان را روی مک داشته باشید، این دستور را <b>روی کامپیوتر خودتان و بیرون از SSH</b> بزنید:</p>
+<div class="code"><div class="bar"><span>کامپیوتر شما (Terminal / VS Code)</span><button>کپی</button></div><pre>scp -r root@<span class="v ph" data-v="ip">IP-SERVER</span>:/var/lib/pharmacy-merged/backups ~/Downloads/pharmacy-backups</pre></div>
+
+<h3>اگر به‌روزرسانی شکست خورد (بازگشت)</h3>
+<p>بازگشت خودکار وجود ندارد. اگر به‌روزرسانی ناموفق بود و <b>هیچ مهاجرت دیتابیسی</b> اجرا نشده (مثل نسخه‌های فعلی)، همان بسته‌ی <code class="i">pharmacy-merged.tar.gz</code> نسخه‌ی قبلی را دوباره با گام‌های ۴ تا ۶ نصب کنید.</p>
+<div class="warn">اگر نسخه‌ی جدید یک مهاجرت دیتابیسی اعمال کرده و باید برگردید، فایل‌های دیتابیس و <code class="i">-wal</code>/<code class="i">-shm</code> را پاک نکنید. اول سرویس را متوقف کنید و پشتیبان سازگار گام ۳ را با احتیاط برگردانید و برای کارهای مخرب یا غیرقابل‌بازگشت قبل از هر کاری تأیید بگیرید. هیچ‌کدام از این دستورها روی سرور production اجرا نشده‌اند و فقط دستورالعمل‌اند.</div><h3>پشتیبان</h3><p>هر شب خودکار در <code class="i">/var/lib/pharmacy-merged/backups</code> ذخیره می‌شود (۱۴ نسخه‌ی آخر). هر چند وقت یک بار یک نسخه را به کامپیوتر خودتان بیاورید (روی کامپیوتر خودتان):</p><div class="code"><div class="bar"><span>Terminal</span><button>کپی</button></div><pre>scp -r root@<span class="v ph" data-v="ip">IP-SERVER</span>:/var/lib/pharmacy-merged/backups ~/Downloads/pharmacy-backups</pre></div><h3>بازنشانی رمز یک کاربر</h3><div class="code"><div class="bar"><span>سرور</span><button>کپی</button></div><pre>cd /opt/pharmacy-merged
 DATA_DIR=/var/lib/pharmacy-merged runuser -u pharmacy -- node tools/set-password.mjs admin "NewPassword123"</pre></div><h3>انتقال نهایی (بعد از تست)</h3><p>دوباره از دو اپ قدیمی خروجی بگیرید، با scp بفرستید و <code class="i">bash deploy/migrate.sh</code> را بزنید. همه‌ی داده‌ی آزمایشی اپ جدید با داده‌ی قدیمی جایگزین می‌شود و یک نسخه‌ی قبلی در <code class="i">backups</code> می‌ماند.</p><h3>تمدید گواهی</h3><p>تاریخ پایان گواهی را یادداشت کنید و یک یادآور در تقویم بگذارید. حدود ۳۰ روز قبل از پایان، از ایران‌سرور گواهی جدید بگیرید و بخش ۷ (ب تا ج و بررسی نهایی) را دوباره انجام دهید؛ اسکریپت چندبار اجرا شدن را تحمل می‌کند و گواهی جدید را جایگزین می‌کند. اگر HTTPS را از «راه ۳» (خودکار) گرفتید، Caddy خودش تمدید می‌کند.</p><h3>فونت IBM Plex</h3><p>روی سرور <code class="i">bash /opt/pharmacy-merged/tools/fonts.sh</code> (به اینترنت و npm نیاز دارد؛ اگر بسته بود، روی کامپیوتری که Node دارد اجرا کنید و پوشه‌ی <code class="i">public/fonts</code> را بفرستید). بعد در <code class="i">public/sw.js</code> شماره‌ی VERSION را یکی زیاد کنید.</p></section>
 <section class="card" id="s11"><h2><span class="n">۱۱</span>اگر مشکلی پیش آمد</h2><table><thead><tr><th>نشانه</th><th>کار</th></tr></thead><tbody><tr><td><code class="i">dig +short <span class="v ph" data-v="domain">example.ir</span></code> خالی است یا آی‌پی دیگری می‌دهد</td><td>رکورد A هنوز ثبت نشده یا پخش نشده (بخش ۲). اگر تازه نیم‌سرور را عوض کرده‌اید، تا ۲۴ ساعت طبیعی است.</td></tr><tr><td>اسکریپت HTTPS می‌گوید آی‌پی دامنه با سرور یکی نیست</td><td>آی‌پی ثبت‌شده را با آی‌پی سرور در پنل مقایسه کنید و اگر اشتباه بود از ایران‌سرور اصلاح بخواهید. اگر آی‌پی عمومی سرور با آی‌پی داخلی فرق دارد (NAT) و دامنه به آی‌پی عمومی درست اشاره می‌کند، دستور را با <code class="i">--skip-dns-check</code> بزنید.</td></tr><tr><td>HTTPS جواب نمی‌دهد</td><td>اول بررسی نهایی بخش ۷ (check-https.sh) را بزنید؛ پیام آن علت را می‌گوید. اگر راه ۳ (خودکار) جواب نداد، راه ۱ یا ۲ را بروید.</td></tr><tr><td>دامنه باز نمی‌شود ولی <code class="i">http://IP</code> قبلاً باز می‌شد</td><td>بعد از HTTPS، اپ فقط پشت Caddy است. فایروال پنل را برای پورت‌های ۸۰ و ۴۴۳ بررسی کنید و <code class="i">systemctl status caddy</code> را ببینید.</td></tr><tr><td>اخطار «Not secure» یا خطای گواهی در مرورگر</td><td>گواهی نامعتبر یا دامنه‌ی اشتباه است. با <code class="i">https://</code> و همان دامنه‌ای که گواهی برایش گرفته شد وارد شوید (www و بدون www دو آدرس جدا هستند).</td></tr><tr><td>صفحه باز می‌شود ولی ورود نمی‌شود</td><td>رمز را با «بازنشانی رمز» عوض کنید. بعد از چند بار تلاش ناموفق، ورود چند دقیقه قفل می‌شود.</td></tr><tr><td>تغییرات جدید دیده نمی‌شود</td><td>مرورگر نسخه‌ی قدیمی را نگه داشته. صفحه را کامل دوباره بارگذاری کنید (در مک ⌘ + Shift + R).</td></tr><tr><td>هنگام ssh: WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED</td><td>بعد از نصب مجدد سیستم‌عامل طبیعی است، چون سرور کلید جدید ساخته. ولی قبل از ادامه مطمئن شوید: در VNC بزنید <code class="i">ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub</code> و عدد SHA256 آن را با عددی که در هشدار آمده مقایسه کنید. اگر یکی بود، روی مک بزنید <code class="i">ssh-keygen -R {{ip}}</code> و دوباره ssh کنید و yes بنویسید. اگر یکی نبود، ادامه ندهید و رمز را وارد نکنید.</td></tr><tr><td>هشدار SQLite is an experimental feature</td><td>مشکلی نیست؛ هشدار معمولی Node است.</td></tr></tbody></table></section>
 <footer>اسکریپت‌ها (install.sh، migrate.sh، enable-https.sh و check-https.sh) با ساختگی‌سازی systemctl در محیط آزمایشی اجرا شده‌اند، ولی روی سرور واقعی اوبونتو و دامنه‌ی شما هنوز نه. هر خطایی دیدید، متن کامل آن را بفرستید.</footer>

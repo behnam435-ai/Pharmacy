@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { makeCalendar } from '../../server/finance/lib/calendar.js';
 import {
-  buildForecast, computeAverage, evaluateNewCheck, monthlyTotals, roundDiv,
+  buildForecast, computeAverage, evaluateNewCheck, monthlyTotals, projectedBalanceFor, roundDiv,
 } from '../../server/finance/lib/forecast.js';
 
 const M = 1_000_000;
@@ -238,4 +238,115 @@ test('جمع ماهانهٔ چک‌ها', () => {
     { amount: 3, due_date: '2026-11-22', status: 'registered' },
   ]);
   assert.deepEqual(t, { '1405-09': 13, '1405-08': 5 });
+});
+
+// ---- موجودی پیش‌بینی امروز ----
+test('موجودی پیش‌بینی امروز: موارد مرزی (در بازه، قبل، بعد، بدون پیش‌بینی)', () => {
+  const f = buildForecast(input({ settings: { ...input().settings, horizonDays: 10 } }));
+  assert.deepEqual(projectedBalanceFor(f, null, '2026-11-25'), {
+    amount: 205 * M, date: '2026-11-25', source: 'forecast', estimated: false,
+  });
+  const estimate = buildForecast(input({ sales: new Map() }));
+  assert.deepEqual(projectedBalanceFor(estimate, null, TODAY), {
+    amount: 100 * M, date: TODAY, source: 'forecast', estimated: true,
+  });
+  // امروز قبل از اولین روز پیش‌بینی
+  assert.deepEqual(projectedBalanceFor(f, null, '2026-11-20'), {
+    amount: row(f, '2026-11-22').closing, date: '2026-11-22', source: 'anchor', estimated: false,
+  });
+  // امروز بعد از آخرین روز پیش‌بینی (۲۰۲۶-۱۱-۲۲ + ۱۰ روز = ۲۰۲۶-۱۲-۰۲)
+  assert.deepEqual(projectedBalanceFor(f, null, '2027-01-01'), {
+    amount: row(f, '2026-12-02').closing, date: '2026-12-02', source: 'forecast_end', estimated: false,
+  });
+  // پیش‌بینی ممکن نیست: افت به موجودی مبنا
+  const anchor = { balance: 123 * M, date: '2026-11-20', enteredHour: 9 };
+  assert.deepEqual(projectedBalanceFor({ ok: false, missing: ['depositPct'] }, anchor, TODAY), {
+    amount: 123 * M, date: '2026-11-20', source: 'anchor', estimated: false,
+  });
+  assert.equal(projectedBalanceFor({ ok: false, missing: ['anchor'] }, null, TODAY), null);
+});
+
+// ---- پرداخت‌های ماهانه ----
+const rec = (over = {}) => ({
+  id: 'rc:rent:1405-09', type: 'rent', label: 'اجاره', amount: 50 * M, due_date: '2026-11-27', ...over,
+});
+
+test('پرداخت ماهانه: سررسید جمعه/تعطیل مثل چک به روز بانکی بعد منتقل می‌شود', () => {
+  const friday = buildForecast(input({ recurring: [rec()] }));
+  assert.equal(row(friday, '2026-11-27').outflow, 0);
+  assert.equal(row(friday, '2026-11-27').recurringOutflow, 0);
+  assert.deepEqual(row(friday, '2026-11-27').recurring, []);
+  assert.equal(row(friday, '2026-11-28').recurringOutflow, 50 * M);
+  assert.deepEqual(row(friday, '2026-11-28').recurring, [
+    { id: 'rc:rent:1405-09', type: 'rent', label: 'اجاره', amount: 50 * M },
+  ]);
+  assert.equal(row(friday, '2026-11-28').closing, 225 * M);
+  assert.deepEqual(friday.recurringCounted, [{ id: 'rc:rent:1405-09', debit: '2026-11-28', type: 'rent' }]);
+  assert.deepEqual(friday.counted, []);
+
+  // تعطیل رسمی پنجشنبه + جمعه → شنبه
+  const calHoliday = makeCalendar({ holidays: [{ date: '2026-11-26', title: 'تعطیل', kind: 'official', is_working_day: 0, sales_factor: null }] });
+  const holiday = buildForecast(input({ calendar: calHoliday, recurring: [rec({ due_date: '2026-11-26' })] }));
+  assert.equal(row(holiday, '2026-11-26').recurringOutflow, 0);
+  assert.equal(row(holiday, '2026-11-27').recurringOutflow, 0);
+  assert.equal(row(holiday, '2026-11-28').recurringOutflow, 50 * M);
+});
+
+test('پرداخت ماهانه: قاعدهٔ ساعت قطع و تاریخ مبنا مثل چک است', () => {
+  const dueToday = rec({ due_date: TODAY, amount: 30 * M });
+  const early = buildForecast(input({ recurring: [dueToday], anchor: { balance: 100 * M, date: TODAY, enteredHour: 9 } }));
+  const late = buildForecast(input({ recurring: [dueToday], anchor: { balance: 100 * M, date: TODAY, enteredHour: 15 } }));
+  assert.equal(row(early, TODAY).closing, 70 * M);
+  assert.equal(row(early, TODAY).recurringOutflow, 30 * M);
+  assert.equal(row(late, TODAY).closing, 100 * M);
+  assert.equal(row(late, TODAY).recurringOutflow, 0);
+  assert.equal(row(late, TODAY).closing === 100 * M, true);
+  // قبل از تاریخ مبنا کسر نمی‌شود
+  const before = buildForecast(input({ recurring: [rec({ due_date: '2026-11-21' })] }));
+  assert.equal(before.recurringCounted.length, 0);
+});
+
+test('پرداخت ماهانه: خروجی روز، جمع ماه و فیلدهای چک دست‌نخورده می‌مانند', () => {
+  const checks = [{ id: 7, amount: 20 * M, due_date: '2026-11-28', status: 'registered' }];
+  const recurring = [rec({ due_date: '2026-11-28' })];
+  const f = buildForecast(input({ checks, recurring }));
+  const d28 = row(f, '2026-11-28');
+  assert.equal(d28.outflow, 70 * M);
+  assert.equal(d28.recurringOutflow, 50 * M);
+  assert.deepEqual(d28.checkIds, [7]); // شناسهٔ پرداخت ماهانه در checkIds نمی‌آید
+  assert.deepEqual(d28.recurring, [{ id: 'rc:rent:1405-09', type: 'rent', label: 'اجاره', amount: 50 * M }]);
+  assert.equal(d28.closing, 275 * M - 70 * M);
+  assert.deepEqual(f.counted, [{ id: 7, debit: '2026-11-28' }]);
+  assert.deepEqual(f.recurringCounted, [{ id: 'rc:rent:1405-09', debit: '2026-11-28', type: 'rent' }]);
+
+  const settings = { ...input().settings, horizonDays: 40 };
+  const withRec = buildForecast(input({ settings, recurring: [rec({ due_date: '2026-11-28' })] }));
+  const without = buildForecast(input({ settings }));
+  assert.equal(withRec.monthEnds['1405-09'], without.monthEnds['1405-09'] - 50 * M);
+});
+
+test('جمع ماهانه با پرداخت‌های ماهانه و سازگاری تک‌آرگومانی', () => {
+  assert.deepEqual(monthlyTotals([
+    { amount: 10, due_date: '2026-11-25', status: 'registered' },
+  ]), { '1405-09': 10 });
+  const t = monthlyTotals(
+    [{ amount: 10, due_date: '2026-11-25', status: 'registered' }],
+    [
+      { id: 'rc:rent:1405-09', type: 'rent', label: 'اجاره', amount: 50, due_date: '2026-11-23' },
+      // انتقال از ماه ۳۰روزه به اول ماه بعد (۱ دی ۱۴۰۵ = ۲۰۲۶-۱۲-۲۲) → در ماه بعد جمع می‌شود
+      { id: 'rc:salary:1405-09', type: 'salary', label: 'حقوق', amount: 20, due_date: '2026-12-22' },
+    ],
+  );
+  assert.deepEqual(t, { '1405-09': 60, '1405-10': 20 });
+});
+
+test('بررسی چک جدید: سقف ماهانه شامل پرداخت‌های ماهانه است', () => {
+  const inputRec = input({ recurring: [rec({ due_date: '2026-11-25', amount: 150 * M })] });
+  const r = evaluateNewCheck(inputRec, { amount: 80 * M, due_date: '2026-11-25' }, { '1405-09': 200 * M });
+  assert.deepEqual(r.limit, {
+    monthKey: '1405-09', before: 150 * M, after: 230 * M, limit: 200 * M, exceeded: true, over: 30 * M,
+  });
+  assert.equal(r.balanceOnDebitBefore, 55 * M); // ۲۰۵ − ۱۵۰
+  assert.equal(r.balanceOnDebitAfter, -25 * M);
+  assert.equal(r.verdict, 'shortfall_on_due');
 });

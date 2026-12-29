@@ -42,8 +42,8 @@ export function evaluationMessage(r, check) {
   }
   const l = r.limit;
   if (l.limit != null) {
-    if (l.exceeded) lines.push(`هشدار: جمع چک‌های این ماه ${fmtToman(l.after)} می‌شود و از سقف ${fmtToman(l.limit)} به اندازهٔ ${fmtToman(l.over)} بیشتر است.`);
-    else lines.push(`جمع چک‌های این ماه ${fmtToman(l.after)} از سقف ${fmtToman(l.limit)} است.`);
+    if (l.exceeded) lines.push(`هشدار: جمع تعهدات این ماه ${fmtToman(l.after)} می‌شود و از سقف ${fmtToman(l.limit)} به اندازهٔ ${fmtToman(l.over)} بیشتر است.`);
+    else lines.push(`جمع تعهدات این ماه ${fmtToman(l.after)} از سقف ${fmtToman(l.limit)} است.`);
   } else {
     lines.push('برای این ماه سقف تعیین نشده است.');
   }

@@ -86,7 +86,10 @@ test('سفارش جدید مدیر: شرکت و مدت چک؛ خواندن کس�
   run("USERS.push({ id: 'anbar', name: 'انبار', role: 'staff' })");
   run("A('sh').forEach(x => { const k = genericKey(x.n).toUpperCase(); if (!FIN.has(k)) FINMISS.add(k); })");
   let html = run('V.ord()');
-  assert.match(html, /\+ شروع سفارش/); assert.match(html, /هنوز سفارشی ثبت نشده/);
+  assert.match(html, /\+ شروع سفارش/); assert.match(html, /تاریخچه سفارشات/);
+  assert.ok(!html.includes('هنوز سفارشی ثبت نشده'));                                     // لیست سفارشات پیش‌فرض بسته است
+  run('F.odlTog()'); html = run('V.ord()');
+  assert.match(html, /هنوز سفارشی ثبت نشده/);                                            // با لمس کارت «تاریخچه سفارشات»، لیست باز می‌شود
   run('F.odStart()'); html = run('V.ord()');
   assert.match(html, /placeholder="نام شرکت پخش"/); assert.match(html, /placeholder="مدت چک \(روز\)"/);
   assert.match(html, /موجودی فعلی: <b>۱۰<\/b> · فروش ۳ ماهه: <b>۴۰<\/b> · کمبود: <b>۳۰<\/b>/);
@@ -104,6 +107,154 @@ test('سفارش جدید مدیر: شرکت و مدت چک؛ خواندن کس�
   assert.equal(run("A('nt').filter(n => n.to === 'anbar').length"), 1);          // اعلان برای مسئول انبار
   html = run('V.ord()'); assert.match(html, /پخش البرز/); assert.match(html, /۳ قلم/);
   run(`F.odTog('${o.id}')`); assert.match(run('V.ord()'), /ثبت دستی/);
+});
+
+test('سفارش مدیر: ثبت دستیِ نام پیدا‌نشده با تعداد و توضیح کوتاه مثل اقلام فهرست', () => {
+  const { run } = load();
+  setup(run, { id: 'admin', name: 'بهزاد', role: 'admin' });
+  const name = 'داروی خارج فهرست';
+  run("FINST = 2; FIN = new Map(); F.odStart(); F.odSeg('ot');");
+  run(`odS().q = '${name}'; odS().hits = []; render();`);
+  let html = run('V.ord()');
+  assert.match(html, /placeholder="تعداد"/); assert.match(html, /placeholder="توضیح کوتاه"/);
+  assert.ok(html.includes(`data-in="odE" data-a="[&quot;f${name}&quot;,&quot;q&quot;]"`));
+  assert.ok(html.includes(`data-in="odE" data-a="[&quot;f${name}&quot;,&quot;t&quot;]"`));
+  assert.match(html, /data-c="odAddFree"/);
+  assert.ok(html.includes(`data-c="odAddFree" data-a="[&quot;${name}&quot;]"`));      // دکمه نامِ همان بلوک را با خود دارد
+  assert.match(html, new RegExp(`>ثبت با همین نام<`));
+  run(`F.odE('3', 'f${name}', 'q'); F.odE('  فوری  ', 'f${name}', 't'); F.odAddFree();`);
+  assert.equal(run("odS().items.length"), 1);
+  const it = run('odS().items[0]');
+  assert.equal(it.key, 'f' + name); assert.equal(it.n, name); assert.equal(it.q, 3); assert.equal(it.t, 'فوری'); assert.equal(it.free, 1);
+  assert.equal(run("Object.keys(odS().e).length"), 0);
+  assert.equal(run('odS().q'), ''); assert.equal(run('odS().hits.length'), 0);
+  html = run('V.ord()');
+  assert.match(html, /فوری/); assert.match(html, /ثبت دستی/);
+  run("F.odSet('پخش البرز', 'co'); F.odSet('30', 'days'); F.odSave()");
+  const o = run("A('od')[0]");
+  assert.deepEqual(JSON.parse(JSON.stringify(o.items)), [{ n: name, q: 3, t: 'فوری', free: 1 }]);
+  // دکمه‌ی بلوک قدیمی (q جدید در جست‌وجو): نام و تعداد/توضیح همان بلوک ثبت می‌شود، نه عبارت تازه
+  const prev = 'نام قبلی';
+  run("F.odStart(); F.odSeg('ot');");
+  run(`odS().q = 'نام تازه'; odS().hits = []; F.odE('2', 'f${prev}', 'q'); F.odE('توضیح', 'f${prev}', 't'); render();`);
+  assert.ok(run('V.ord()').includes(`data-c="odAddFree" data-a="[&quot;نام تازه&quot;]"`));
+  run(`F.odAddFree('${prev}');`);
+  assert.equal(run("odS().items.length"), 1);
+  const it2 = run('odS().items[0]');
+  assert.equal(it2.key, 'f' + prev); assert.equal(it2.n, prev); assert.equal(it2.q, 2); assert.equal(it2.t, 'توضیح'); assert.equal(it2.free, 1);
+  assert.equal(run("Object.keys(odS().e).length"), 0);
+  assert.equal(run('odS().q'), '');
+  // افزودن دوباره‌ی همان نام: قلم تکراری ساخته نمی‌شود و ورودی پاک نمی‌شود
+  run(`odS().q = '${prev}'; F.odAddFree('${prev}');`);
+  assert.equal(run("odS().items.length"), 1);
+  assert.equal(run('odS().q'), prev);
+});
+
+test('سفارش مدیر: کارت «سوابق قبلی» بعد از دکمه شروع و بالای تاریخچه؛ تقویم با انتخاب روز بسته نمی‌شود', () => {
+  const { run } = load();
+  setup(run, { id: 'admin', name: 'بهزاد', role: 'admin' });
+  const t = run('today()'), y = run("addD(today(), -1)"), now = Date.now();
+  doc(run, 'sh', 's1', { n: 'دارو الف', u: 'navid', day: t, st: 'low', ord: 1, ordAt: now });
+  doc(run, 'od', 'o1', { co: 'پخش البرز', days: 30, day: t, by: 'admin', items: [{ n: 'دارو الف', q: 2, t: '' }] });
+  let html = run('V.ord()');
+  assert.ok(html.indexOf('شروع سفارش') < html.indexOf('سوابق قبلی (بر اساس روز)'));         // کارت سوابق بعد از دکمه شروع
+  assert.ok(html.indexOf('سوابق قبلی (بر اساس روز)') < html.indexOf('تاریخچه سفارشات'));     // و بالای تاریخچه سفارشات
+  assert.equal((html.match(/تاریخچه سفارشات/g) || []).length, 1);                            // عنوان تاریخچه فقط یک‌بار
+  assert.ok(!html.includes('پخش البرز'));                                                    // لیست سفارشات پیش‌فرض بسته است
+  assert.ok(!html.includes('data-c="odTog"'));
+  assert.ok(!html.includes('هنوز سفارشی ثبت نشده'));
+  assert.ok(!html.includes('class="jc'));                                                    // پیش‌فرض بسته: تقویم نیست
+  run('F.odlTog()'); html = run('V.ord()');
+  assert.equal((html.match(/تاریخچه سفارشات/g) || []).length, 1);
+  assert.ok(html.indexOf('تاریخچه سفارشات') < html.indexOf('پخش البرز'));                   // لیست سفارشات بعد از عنوان تاریخچه
+  assert.match(html, /data-c="odTog"/);                                                      // با لمس کارت، لیست باز می‌شود
+  run('F.odhTog()'); html = run('V.ord()');
+  assert.match(html, /class="jc/);                                                           // با لمس کارت، تقویم باز می‌شود
+  assert.ok(html.includes('>دارو الف<'));                                                    // سفارشات امروز
+  assert.match(html, /data-c="odTog"/);                                                      // لیست سفارشات همچنان باز است
+  run(`F.calPick('ord', '${y}')`); html = run('V.ord()');
+  assert.match(html, /class="jc/);                                                           // بعد از انتخاب روز، کارت باز می‌ماند
+  assert.match(html, /در این روز سفارشی ثبت نشده/);
+  assert.match(html, /data-c="odTog"/);                                                      // انتخاب روز، وضعیت لیست سفارشات را تغییر نمی‌دهد
+  run(`F.calPick('ord', '${t}')`); html = run('V.ord()');
+  assert.ok(html.includes('>دارو الف<'));
+  assert.match(html, /data-c="odTog"/);                                                      // و لیست همچنان باز است
+  run('F.odhTog()'); html = run('V.ord()');
+  assert.ok(!html.includes('class="jc'));                                                    // لمس دوباره کارت سوابق را می‌بندد
+  assert.match(html, /data-c="odTog"/);                                                      // بستن تقویم، لیست سفارشات را نمی‌بندد
+  run('F.odhTog()'); html = run('V.ord()');
+  assert.match(html, /class="jc/);                                                           // باز کردن دوباره تقویم
+  assert.match(html, /data-c="odTog"/);                                                      // لیست سفارشات همچنان باز است
+  run('F.odlTog()'); html = run('V.ord()');
+  assert.ok(!html.includes('data-c="odTog"'));                                               // لمس دوباره کارت تاریخچه، لیست را می‌بندد
+  assert.match(html, /تاریخچه سفارشات/);
+});
+
+test('سفارش مدیر: سفارشِ ثبت‌شده در سوابق همان روز دیده می‌شود (حتی بدون کسری علامت‌خورده)', () => {
+  const { run } = load();
+  setup(run, { id: 'admin', name: 'بهزاد', role: 'admin' });
+  const t = run('today()'), y = run("addD(today(), -1)");
+  doc(run, 'od', 'o1', { co: 'شرکت دستی', days: 20, day: t, by: 'admin', items: [{ n: 'داروی دستی', q: 5, t: '', free: 1 }] });
+  assert.equal(run("A('sh').filter(x => x.ord).length"), 0);                                  // هیچ کسری علامت‌خورده‌ای نیست
+  run('F.odhTog()');
+  let html = run('V.ord()');
+  assert.match(html, /class="mk/);                                                            // روزِ سفارش در تقویم رنگی است
+  run(`F.calPick('ord', '${t}')`); html = run('V.ord()');
+  assert.ok(html.includes('شرکت دستی'));                                                      // نام شرکت در سوابق روز
+  assert.ok(html.includes('>داروی دستی<'));                                                   // اقلام سفارش در سوابق روز
+  assert.ok(!html.includes('در این روز سفارشی ثبت نشده'));
+  run(`F.calPick('ord', '${y}')`); assert.match(run('V.ord()'), /در این روز سفارشی ثبت نشده/);
+});
+
+test('سفارش مدیر: «برگردان» یک‌بار روی قلمِ سفارش و برای کسری‌های بدون سفارشِ همان روز', () => {
+  const { run } = load();
+  setup(run, { id: 'admin', name: 'بهزاد', role: 'admin' });
+  const t = run('today()'), y = run("addD(today(), -1)"), now = Date.now();
+  doc(run, 'sh', 's1', { n: 'دارو الف', u: 'navid', day: t, st: 'low', ord: 1, ordAt: now });
+  doc(run, 'od', 'o1', { co: 'پخش البرز', days: 30, day: t, by: 'admin', items: [{ n: 'دارو الف', q: 2, t: '' }] });
+  run('F.odhTog()');
+  let html = run('V.ord()');
+  assert.equal((html.match(/>دارو الف</g) || []).length, 1);                                  // قلمِ سفارش تکراری نمایش داده نمی‌شود
+  assert.equal((html.match(/data-c="ordUndo"/g) || []).length, 1);                            // «برگردان» درون همان قلم
+  assert.match(html, /<small>۱ قلم<\/small>/);
+  doc(run, 'sh', 's2', { n: 'دارو ب', u: 'sama', day: y, st: 'out', ord: 1, ordAt: run(`dt('${y}').getTime()`) });
+  run(`F.calPick('ord', '${y}')`); html = run('V.ord()');
+  assert.equal((html.match(/>دارو ب</g) || []).length, 1);                                   // روزِ فقط کسری علامت‌خورده
+  assert.equal((html.match(/data-c="ordUndo"/g) || []).length, 1);
+});
+
+test('سفارش قدیمی بدون day: تاریخ از _ts یا خط تیره؛ بدون خطا در سفارش مدیر و مشاهده انبار', () => {
+  const { run } = load();
+  setup(run, { id: 'admin', name: 'بهزاد', role: 'admin' });
+  const ts = run("dt('2026-06-15').getTime()"), tsDate = run("fd('2026-06-15')");
+  doc(run, 'od', 'o1', { co: 'شرکت بدون روز', days: 20, by: 'admin', items: [{ n: 'دارو', q: 1, t: '' }] });
+  doc(run, 'od', 'o2', { co: 'شرکت بدون تاریخ', days: 15, day: '', by: 'admin', items: [{ n: 'دارو ۲', q: 2, t: '' }] });
+  doc(run, 'od', 'o3', { co: 'شرکت ماه سیزده', days: 10, day: '2026-13-01', by: 'admin', items: [{ n: 'دارو ۳', q: 1, t: '' }] });
+  doc(run, 'od', 'o4', { co: 'شرکت سی بهمن', days: 12, day: '2026-02-30', by: 'admin', items: [{ n: 'دارو ۴', q: 1, t: '' }] });
+  doc(run, 'od', 'o5', { co: 'شرکت زمان نامعتبر', days: 11, day: '2026-13-01', by: 'admin', items: [{ n: 'دارو ۵', q: 1, t: '' }] });
+  assert.ok(Number.isFinite(run("D.od.get('o1').ts")));                                      // _ts معتبر
+  run("delete D.od.get('o2').ts");                                                           // بدون _ts
+  run(`for (const id of ['o3', 'o4']) D.od.get(id).ts = ${ts};`);                            // _ts معتبر و ثابت
+  run("D.od.get('o5').ts = 1e20");                                                           // _ts خارج از بازه → «NaN-NaN-NaN»
+  const expected = run("fd(iso(D.od.get('o1').ts))");
+  run('F.odlTog()');
+  let html = run('V.ord()');
+  assert.ok(html.includes('شرکت بدون روز'));
+  assert.ok(html.includes(expected));                                                        // تاریخ مشتق از _ts
+  assert.ok(html.includes('— · مدت چک ۱۵ روز'));                                             // بدون تاریخ معتبر: خط تیره
+  assert.ok(html.includes(`<small>${tsDate} · مدت چک ۱۰ روز</small>`));                      // «2026-13-01» رد و از _ts
+  assert.ok(html.includes(`<small>${tsDate} · مدت چک ۱۲ روز</small>`));                      // «2026-02-30» به مارس غلت نمی‌خورد
+  assert.ok(html.includes('— · مدت چک ۱۱ روز'));                                             // _ts نامعتبر: خط تیره
+  assert.ok(!/NaN|Invalid/.test(html));
+  run("USERS.push({ id: 'anbar', name: 'انبار', role: 'staff' }); ME = { id: 'anbar', name: 'انبار', role: 'staff' };");
+  doc(run, 'cfg', 'anbar', { perm: {}, zn: [], wm: 1 });
+  const wh = run('V.sh()');
+  assert.ok(wh.includes('شرکت بدون تاریخ'));
+  assert.ok(wh.includes('— · مدت چک ۱۵ روز'));
+  assert.ok(wh.includes(`<small>${tsDate} · مدت چک ۱۰ روز</small>`));
+  assert.ok(wh.includes(`<small>${tsDate} · مدت چک ۱۲ روز</small>`));
+  assert.ok(wh.includes('— · مدت چک ۱۱ روز'));
+  assert.ok(!/NaN|Invalid/.test(wh));
 });
 
 test('مسئول انبار: تب کسری با «مشاهده سفارشات» فقط‌خواندنی؛ مدیر می‌تواند سفارش را حذف کند', () => {
@@ -203,7 +354,7 @@ test('داشبورد مدیر (طرح جدید): اعداد از داده‌ی �
   assert.match(html, /ارسال نشده/);
   for (const v of ['dat', 'dlv', 'dlg', 'dal', 'dod', 'dun', 'dzn']) { run(`S.tab='${v}'; S.dz = 1;`); assert.ok(run(`V.${v}()`).length > 50, v); }
   assert.match(run('V.dlv()'), /تأیید/);
-  run("S.dtu = 'navid'"); assert.match(run('V.dat()'), /ساعت کار این ماه/);
+  run("S.dtu = 'navid'"); { const dat = run('V.dat()'); assert.match(dat, /پایش ساعات کاری/); assert.match(dat, /مجموع کارکرد/); }
   assert.match(run('V.dzn()'), /بررسی‌نشده \(۱\)/);
 });
 
@@ -426,7 +577,7 @@ test('حضور و غیاب مدیر: ثبت/ویرایش/حذف ورود و خر
   run(`F.aeSet('08:30', 'inn'); F.aeSet('16:00', 'out'); F.aeSave()`);
   let x = run("A('att')[0]");
   assert.equal(x.u, 'sama'); assert.equal(new Date(x.out - x.in).getTime(), 7.5 * 36e5);
-  assert.match(run('V.dat()'), /مجموع ۷ ساعت و ۳۰ دقیقه/);
+  { const dat = run('V.dat()'); assert.match(dat, /مجموع کارکرد/); assert.match(dat, /۷ ساعت و ۳۰ دقیقه/); }
   run(`F.aeOpen('${x.id}'); F.aeSet('09:00', 'inn'); F.aeSave()`);
   assert.equal(run("A('att')[0].out - A('att')[0].in"), 7 * 36e5);
   run("globalThis.confirm = () => true"); run(`F.aeDel('${x.id}')`); assert.equal(run("A('att').length"), 0);
@@ -503,4 +654,419 @@ test('امحا شده‌ها: ثبت‌کننده مشخص؛ تأیید یا ر�
   assert.match(l.run('V.aex()'), /امحا شده‌ها/);
   l.run("S.xe = { exp: true }"); assert.match(l.run('V.aex()'), /حذف کامل از لیست/);
   l.run("globalThis.confirm = () => true; F.exPurge('e1')"); assert.equal(l.run("A('ex').length"), 0);
+});
+
+test('مسئول شیفت: تب وظایف را دارد؛ بدون کارت الگو و بدون دکمه‌های انجام/حذف؛ فقط ثبت یک‌بار برای دیگری', () => {
+  const { run } = load();
+  setup(run, { id: 'navid', name: 'نوید', role: 'staff' });
+  run("READY.staff = 1; READY.admin = 1; READY.expiry = 1; S.tab = 'home'; render();");
+  const nav = run("$('app').innerHTML");
+  assert.match(nav, /<span>وظایف<\/span>/);
+  assert.match(nav, /data-c="go" data-a="\[&quot;tk&quot;\]"/);
+  run("S.tab = 'tk'; render();");
+  const t = run('today()');
+  doc(run, 'tt', 'tpl1', { t: 'نظافت', msg: '', to: 'sama', start: t, rep: 'weekly', act: 1 });
+  doc(run, 'tk', 'k1', { t: 'کار مسئول شیفت', msg: '', to: 'sama', d: t, rep: 'once', st: 'open' });
+  doc(run, 'tk', 'k2', { t: 'کار انجام‌شده', msg: '', to: 'sama', d: t, rep: 'once', st: 'done' });
+  const html = run('V.tk()');
+  assert.ok(!html.includes('وظایف هفتگی تکرارشونده'));                          // کارت tt برای مسئول شیفت نیست
+  assert.ok(!html.includes('data-c="tkDone"'));
+  assert.ok(!html.includes('data-c="tdel"'));
+  assert.ok(!html.includes('data-c="ttAct"') && !html.includes('data-c="ttDel"'));
+  run('F.tkOpen()');
+  const sh = run('V.tk()');
+  assert.ok(sh.includes('value="once"'));
+  assert.ok(!sh.includes('value="daily"') && !sh.includes('value="weekly"') && !sh.includes('value="monthly"'));
+  // حتی با دست‌کاری تکرار در حالت فرم، فقط یک‌بار ثبت می‌شود و tt نوشته نمی‌شود
+  run("S.tf.to = ['sama']; S.tf.t = 'کار تازه'; S.tf.msg = 'شرح'; S.tf.rep = 'weekly'; F.tkSave();");
+  assert.equal(run("A('tt').length"), 1);                                        // فقط الگوی آزمون
+  const tks = run("A('tk').filter(x => x.t === 'کار تازه')");
+  assert.equal(tks.length, 1);
+  assert.equal(tks[0].to, 'sama'); assert.equal(tks[0].rep, 'once'); assert.equal(tks[0].st, 'open');
+  assert.deepEqual(Object.keys(tks[0]).filter(k => k !== 'id' && k !== '_ts').sort(), ['d', 'msg', 'rep', 'st', 't', 'to']);
+  assert.equal(run("A('nt').filter(n => n.to === 'sama').length"), 1);
+  assert.equal(run("A('lg').length"), 1);
+  // دفاع در عمق: مدیریت وظایف برای مسئول شیفت بی‌اثر است
+  const id = tks[0].id;
+  run(`F.tkDone('${id}'); F.tdel('${id}'); F.ttAct('tpl1', 0); F.ttDel('tpl1');`);
+  assert.equal(run(`G('tk', '${id}').st`), 'open');
+  assert.ok(run(`G('tk', '${id}')`));
+  assert.equal(run("G('tt', 'tpl1').act"), 1);
+  assert.ok(run("G('tt', 'tpl1')"));
+});
+
+test('ناحیه‌ی ثابت پرسنل: فقط نواحی تعیین‌شده‌ی مدیر؛ بدون گردش خودکار؛ بدون ناحیه کارت نیست', () => {
+  const { run } = load();
+  setup(run, { id: 'sama', name: 'سما', role: 'staff' });
+  doc(run, 'cfg', 'sama', { perm: { rp: 1 }, zn: [1, 3] });
+  doc(run, 'cfg', 'site', { rotStart: run('addD(today(), -42)'), rotOrder: ['sama', 'navid'] });
+  let html = run('V.home()');
+  assert.match(html, /ناحیه نوبتی این دوره/);
+  assert.match(html, /<b>ناحیه ۱، ناحیه ۳<\/b>/);                             // فقط نواحی تعیین‌شده‌ی کاربر
+  assert.ok(!html.includes('ناحیه ۲'));
+  run("upd('cfg', 'site', { rotStart: addD(today(), -14), rotOrder: ['navid', 'sama'] })");
+  html = run('V.home()');
+  assert.match(html, /<b>ناحیه ۱، ناحیه ۳<\/b>/);                             // تغییر rotStart/rotOrder اثری ندارد
+  assert.ok(!html.includes('ناحیه ۲'));
+  run("upd('cfg', 'site', { rotStart: addD(today(), -84), rotOrder: ['navid', 'setayesh', 'sama'] })");
+  html = run('V.home()');
+  assert.match(html, /<b>ناحیه ۱، ناحیه ۳<\/b>/);
+  // بدون ناحیه‌ی معتبر: کارت پنهان است، حتی اگر نام کاربر در rotOrder باشد
+  const l = load();
+  setup(l.run, { id: 'setayesh', name: 'ستایش', role: 'staff' });
+  doc(l.run, 'cfg', 'site', { rotStart: l.run('addD(today(), -42)'), rotOrder: ['setayesh', 'sama'] });
+  doc(l.run, 'cfg', 'setayesh', { perm: { rp: 1 }, zn: [] });
+  assert.ok(!l.run('V.home()').includes('ناحیه نوبتی این دوره'));
+  doc(l.run, 'cfg', 'setayesh', { perm: { rp: 1 }, zn: [0, -1, 'x', 3] });
+  const h = l.run('V.home()');
+  assert.match(h, /<b>ناحیه ۳<\/b>/);                                           // فقط نواحی عددی بزرگ‌تر از صفر
+  assert.ok(!h.includes('ناحیه ۱') && !h.includes('ناحیه ۰') && !h.includes('ناحیه -'));
+});
+
+test('ساعات کاری: کاربر قدیمی بدون wh پیش‌فرض شنبه تا پنجشنبه ۰۸:۰۰–۱۶:۰۰ و جمعه تعطیل؛ بدون نوشتن در cfg', () => {
+  const { run } = load();
+  setup(run, { id: 'admin', name: 'دکتر', role: 'admin' });
+  assert.equal(run('weekMin(whOf("sama"))'), 48 * 60);
+  assert.equal(run('workDayCount(whOf("sama"))'), 6);
+  assert.equal(run('whOf("sama")[0][0][0]'), '08:00');
+  assert.equal(run('whOf("sama")[0][0][1]'), '16:00');
+  assert.equal(run('whOf("sama")[6].length'), 0);
+  assert.equal(run('weekMin(whOf("setayesh"))'), 48 * 60);                       // بدون سند cfg هم پیش‌فرض
+  doc(run, 'cfg', 'setayesh', { perm: {}, zn: [], wh: [] });                     // wh نامعتبر (طول ۷ نیست) => پیش‌فرض
+  assert.equal(run('weekMin(whOf("setayesh"))'), 48 * 60);
+  assert.equal(run('workDayCount(whOf("setayesh"))'), 6);
+  run('V.dat(); usrCards();');                                                   // خواندن‌ها نباید wh را بنویسند
+  assert.equal(run('("wh" in G("cfg", "sama"))'), false);
+  assert.equal(run('("wh" in D.cfg.get("sama").d)'), false);
+  assert.equal(run('(() => { const a = DEF_WH(); a[0][0][0] = "09:00"; return DEF_WH()[0][0][0]; })()'), '08:00');   // کپی تازه
+  assert.equal(run('whNorm([])'), null);
+  assert.equal(run('(() => { const w = whNorm([null, [], [["23:00","08:00"],["08:00","16:00"],["17:00","18:00"],["19:00","20:00"]], "x", [["08:00","16:00"]], [], []]); return w && w[2].length + ":" + w[2][0][0] + ":" + w[1].length; })()'), '2:08:00:0');
+});
+
+test('پایش ساعات کاری: روز عادی ۸ ساعته بدون کسری/اضافه، بدون برچسب و بدون dayfoot', () => {
+  const { run } = load();
+  const offWd = 4;
+  const wh = Array.from({ length: 7 }, (_, i) => i === offWd ? [] : [['08:00', '16:00']]);
+  setup(run, { id: 'admin', name: 'دکتر', role: 'admin' });
+  doc(run, 'cfg', 'sama', { perm: { att: 1, lv: 1 }, zn: [1], quota: 26, wh });
+  const day = run(`(() => { let d = addD(today(), -1); for (let i = 0; i < 8; i++) { if (pIdx(d) !== ${offWd}) return d; d = addD(d, -1); } return d; })()`);
+  const calc = () => JSON.parse(run(`JSON.stringify((() => { const r = wCalc('sama', '${day}', '${day}', wIdx()); const d = r.days[0]; return { worked: r.worked, expected: r.expected, deficit: r.deficit, overtime: r.overtime, workDays: r.workDays, ot: d.ot, def: d.def, badge: wBadge(d), open: d.open, future: d.future }; })())`));
+  doc(run, 'att', 'a1', { u: 'sama', day, in: run(`toMs('${day}','08:00')`), out: run(`toMs('${day}','16:00')`) });
+  const r = calc();
+  assert.equal(r.worked, 8 * 36e5); assert.equal(r.expected, 8 * 36e5);
+  assert.equal(r.deficit, 0); assert.equal(r.overtime, 0);
+  assert.equal(r.ot, 0); assert.equal(r.def, 0); assert.equal(r.badge, '');
+  run(`S.wfrom='${day}'; S.wto='${day}'; S.dtu='sama'; S.wp=null;`);
+  const html = run('V.dat()');
+  assert.match(html, /پایش ساعات کاری/);
+  assert.match(html, /مجموع کارکرد/);
+  assert.match(html, /ورود /); assert.match(html, /خروج /);
+  assert.ok(!html.includes('dayfoot'));
+  assert.ok(!html.includes('مطابق'));
+  assert.ok(!html.includes('بدون ثبت ورود/خروج'));
+  assert.match(html, /data-c="aeOpen"/); assert.match(html, /data-c="aeDel"/);
+  assert.ok(html.includes(run(`fd('${day}')`)));
+  assert.ok(html.includes(run(`fw('${day}')`)));
+  assert.match(html, /class="rw g4 hd3"/);
+  assert.ok(html.includes(run("ck('dAtSel', 'sama')")));
+});
+
+test('پایش ساعات کاری: اضافه‌کار و کسری روزانه جدا جمع می‌شوند (خالص نمی‌شوند)', () => {
+  const { run } = load();
+  const offWd = 4;
+  const wh = Array.from({ length: 7 }, (_, i) => i === offWd ? [] : [['08:00', '16:00']]);
+  setup(run, { id: 'admin', name: 'دکتر', role: 'admin' });
+  doc(run, 'cfg', 'sama', { perm: { att: 1, lv: 1 }, zn: [1], quota: 26, wh });
+  const pastWork = n => run(`(() => { let d = addD(today(), -1), c = 0; for (let i = 0; i < 40; i++) { if (pIdx(d) !== ${offWd}) { if (c === ${n}) return d; c++; } d = addD(d, -1); } return ''; })()`);
+  const d1 = pastWork(0), d2 = pastWork(1);
+  doc(run, 'att', 'a1', { u: 'sama', day: d1, in: run(`toMs('${d1}','08:00')`), out: run(`toMs('${d1}','16:30')`) });   // ۳۰ دقیقه اضافه
+  doc(run, 'att', 'a2', { u: 'sama', day: d2, in: run(`toMs('${d2}','08:00')`), out: run(`toMs('${d2}','15:00')`) });   // ۶۰ دقیقه کسری
+  const from = d2 < d1 ? d2 : d1, to = d2 < d1 ? d1 : d2;
+  const r = JSON.parse(run(`JSON.stringify((() => { const r = wCalc('sama', '${from}', '${to}', wIdx()); return { overtime: r.overtime, deficit: r.deficit, expected: r.expected, days: r.days.map(d => ({ day: d.day, ot: d.ot, def: d.def, badge: wBadge(d) })) }; })())`));
+  assert.equal(r.overtime, 30 * 60000);
+  assert.equal(r.deficit, 60 * 60000);
+  assert.equal(r.expected, 16 * 36e5);
+  const day1 = r.days.find(x => x.day === d1), day2 = r.days.find(x => x.day === d2);
+  assert.equal(day1.ot, 30 * 60000); assert.equal(day1.def, 0);
+  assert.equal(day2.def, 60 * 60000); assert.equal(day2.ot, 0);
+  assert.match(day1.badge, /st b/); assert.match(day1.badge, /\+ ۰:۳۰/);
+  assert.match(day2.badge, /st c/); assert.match(day2.badge, /− ۱:۰۰/);
+});
+
+test('پایش ساعات کاری: کار در روز تعطیل اضافه‌کار است؛ روز کاری بدون ثبت کسری کامل و برچسب غایب دارد', () => {
+  const { run } = load();
+  const offWd = 4;
+  const wh = Array.from({ length: 7 }, (_, i) => i === offWd ? [] : [['08:00', '16:00']]);
+  setup(run, { id: 'admin', name: 'دکتر', role: 'admin' });
+  doc(run, 'cfg', 'sama', { perm: { att: 1, lv: 1 }, zn: [1], quota: 26, wh });
+  const pastWork = n => run(`(() => { let d = addD(today(), -1), c = 0; for (let i = 0; i < 40; i++) { if (pIdx(d) !== ${offWd}) { if (c === ${n}) return d; c++; } d = addD(d, -1); } return ''; })()`);
+  const offDay = run(`(() => { let d = addD(today(), -1); for (let i = 0; i < 8; i++) { if (pIdx(d) === ${offWd}) return d; d = addD(d, -1); } return ''; })()`);
+  const workDay = pastWork(0);
+  doc(run, 'att', 'o1', { u: 'sama', day: offDay, in: run(`toMs('${offDay}','09:00')`), out: run(`toMs('${offDay}','12:00')`) });
+  let r = JSON.parse(run(`JSON.stringify((() => { const r = wCalc('sama', '${offDay}', '${offDay}', wIdx()); const d = r.days[0]; return { work: d.work, worked: r.worked, overtime: r.overtime, deficit: r.deficit, expected: r.expected, ot: d.ot, def: d.def, badge: wBadge(d) }; })())`));
+  assert.equal(r.work, false); assert.equal(r.worked, 3 * 36e5);
+  assert.equal(r.ot, 3 * 36e5); assert.equal(r.def, 0);
+  assert.equal(r.overtime, 3 * 36e5); assert.equal(r.deficit, 0); assert.equal(r.expected, 0);
+  assert.match(r.badge, /st b/); assert.match(r.badge, /\+ ۳:۰۰/);
+  run(`S.wfrom='${offDay}'; S.wto='${offDay}'; S.dtu='sama'; S.wp=null;`);
+  let html = run('V.dat()');
+  assert.match(html, /dayfoot/); assert.match(html, /انتظار: ۰ ساعت/);
+  // working day without record or leave
+  r = JSON.parse(run(`JSON.stringify((() => { const r = wCalc('sama', '${workDay}', '${workDay}', wIdx()); const d = r.days[0]; return { worked: r.worked, expected: r.expected, deficit: r.deficit, overtime: r.overtime, workDays: r.workDays, badge: wBadge(d) }; })())`));
+  assert.equal(r.worked, 0); assert.equal(r.expected, 8 * 36e5); assert.equal(r.deficit, 8 * 36e5); assert.equal(r.overtime, 0); assert.equal(r.workDays, 1);
+  assert.match(r.badge, /st n/); assert.match(r.badge, /غایب/);
+  run(`S.wfrom='${workDay}'; S.wto='${workDay}'; S.dtu='sama'; S.wp=null;`);
+  html = run('V.dat()');
+  assert.match(html, /غایب/); assert.match(html, /بدون ثبت ورود\/خروج/);
+  assert.match(html, /dayfoot/); assert.match(html, /کارکرد روز: ۰ ساعت/); assert.match(html, /انتظار: ۸ ساعت/);
+});
+
+test('پایش ساعات کاری: مرخصی روزانه تأییدشده کل انتظار را پوشش می‌دهد؛ درخواست تأییدنشده بی‌اثر است', () => {
+  const { run } = load();
+  const offWd = 4;
+  const wh = Array.from({ length: 7 }, (_, i) => i === offWd ? [] : [['08:00', '16:00']]);
+  setup(run, { id: 'admin', name: 'دکتر', role: 'admin' });
+  doc(run, 'cfg', 'sama', { perm: { att: 1, lv: 1 }, zn: [1], quota: 26, wh });
+  const day = run(`(() => { let d = addD(today(), -1); for (let i = 0; i < 8; i++) { if (pIdx(d) !== ${offWd}) return d; d = addD(d, -1); } return d; })()`);
+  const clear = () => run('D.att = new Map(); D.lv = new Map();');
+  const calc = () => JSON.parse(run(`JSON.stringify((() => { const r = wCalc('sama', '${day}', '${day}', wIdx()); const d = r.days[0]; return { expected: r.expected, leave: r.leave, deficit: r.deficit, overtime: r.overtime, worked: r.worked, badge: wBadge(d) }; })())`));
+  doc(run, 'lv', 'l1', { u: 'sama', day, t: 'd', st: 'ok', h: 8 });
+  let r = calc();
+  assert.equal(r.expected, 0); assert.equal(r.leave, 8 * 36e5); assert.equal(r.deficit, 0); assert.equal(r.overtime, 0); assert.equal(r.worked, 0);
+  assert.match(r.badge, /st l/); assert.match(r.badge, /مرخصی/);
+  clear();
+  doc(run, 'lv', 'lp', { u: 'sama', day, t: 'd', st: 'p', h: 8 });
+  doc(run, 'lv', 'ln', { u: 'sama', day, t: 'd', st: 'no', h: 8 });
+  r = calc();
+  assert.equal(r.leave, 0); assert.equal(r.expected, 8 * 36e5); assert.equal(r.deficit, 8 * 36e5);
+  // >8h day: full day covers entire expected
+  clear();
+  const wd = run(`pIdx('${day}')`);
+  const wh10 = wh.map((x, i) => i === wd ? [['08:00', '18:00']] : x);
+  doc(run, 'cfg', 'sama', { perm: { att: 1, lv: 1 }, zn: [1], quota: 26, wh: wh10 });
+  doc(run, 'lv', 'ld', { u: 'sama', day, t: 'd', st: 'ok', h: 8 });
+  r = calc();
+  assert.equal(r.expected, 0); assert.equal(r.deficit, 0); assert.equal(r.leave, 10 * 36e5);
+});
+
+test('پایش ساعات کاری: مرخصی ساعتی با قالب واقعی f/to و h؛ جمع چند مرخصی و سقف انتظار روز', () => {
+  const { run } = load();
+  const offWd = 4;
+  const wh = Array.from({ length: 7 }, (_, i) => i === offWd ? [] : [['08:00', '16:00']]);
+  setup(run, { id: 'admin', name: 'دکتر', role: 'admin' });
+  doc(run, 'cfg', 'sama', { perm: { att: 1, lv: 1 }, zn: [1], quota: 26, wh });
+  const day = run(`(() => { let d = addD(today(), -1); for (let i = 0; i < 8; i++) { if (pIdx(d) !== ${offWd}) return d; d = addD(d, -1); } return d; })()`);
+  const clear = () => run('D.att = new Map(); D.lv = new Map();');
+  const calc = () => JSON.parse(run(`JSON.stringify((() => { const r = wCalc('sama', '${day}', '${day}', wIdx()); return { expected: r.expected, leave: r.leave, deficit: r.deficit, overtime: r.overtime, worked: r.worked }; })())`));
+  doc(run, 'att', 'a1', { u: 'sama', day, in: run(`toMs('${day}','08:00')`), out: run(`toMs('${day}','14:00')`) });   // ۶ ساعت کارکرد
+  doc(run, 'lv', 'l1', { u: 'sama', day, t: 'h', f: '09:00', to: '11:00', h: 2, st: 'ok' });
+  let r = calc();
+  assert.equal(r.expected, 6 * 36e5); assert.equal(r.leave, 2 * 36e5); assert.equal(r.worked, 6 * 36e5); assert.equal(r.deficit, 0); assert.equal(r.overtime, 0);
+  // h missing, real f/to strings fallback
+  assert.equal(run("lvMs({ f:'09:00', to:'11:00' })"), 2 * 36e5);
+  clear();
+  doc(run, 'att', 'a1', { u: 'sama', day, in: run(`toMs('${day}','08:00')`), out: run(`toMs('${day}','14:00')`) });
+  doc(run, 'lv', 'l2', { u: 'sama', day, t: 'h', f: '09:00', to: '11:00', st: 'ok' });
+  r = calc();
+  assert.equal(r.expected, 6 * 36e5); assert.equal(r.leave, 2 * 36e5); assert.equal(r.deficit, 0);
+  assert.equal(run('lvMs({ f:16, to:18 })'), 2 * 36e5);                                  // قالب قدیمی عددی
+  // multiple approved hourly leaves are summed
+  clear();
+  doc(run, 'att', 'a1', { u: 'sama', day, in: run(`toMs('${day}','08:00')`), out: run(`toMs('${day}','11:00')`) });   // ۳ ساعت
+  doc(run, 'lv', 'l3', { u: 'sama', day, t: 'h', f: '09:00', to: '11:00', h: 2, st: 'ok' });
+  doc(run, 'lv', 'l4', { u: 'sama', day, t: 'h', f: '11:00', to: '14:00', h: 3, st: 'ok' });
+  r = calc();
+  assert.equal(r.leave, 5 * 36e5); assert.equal(r.expected, 3 * 36e5); assert.equal(r.worked, 3 * 36e5); assert.equal(r.deficit, 0); assert.equal(r.overtime, 0);
+  // capped at day expected
+  clear();
+  doc(run, 'lv', 'l5', { u: 'sama', day, t: 'h', f: '08:00', to: '20:00', h: 12, st: 'ok' });
+  r = calc();
+  assert.equal(r.leave, 8 * 36e5); assert.equal(r.expected, 0); assert.equal(r.deficit, 0);
+});
+
+test('پایش ساعات کاری: رکورد بدون خروج در جمع نمی‌آید؛ رکورد بسته همان روز حساب می‌شود', () => {
+  const { run } = load();
+  const offWd = 4;
+  const wh = Array.from({ length: 7 }, (_, i) => i === offWd ? [] : [['08:00', '16:00']]);
+  setup(run, { id: 'admin', name: 'دکتر', role: 'admin' });
+  doc(run, 'cfg', 'sama', { perm: { att: 1, lv: 1 }, zn: [1], quota: 26, wh });
+  const day = run(`(() => { let d = addD(today(), -1); for (let i = 0; i < 8; i++) { if (pIdx(d) !== ${offWd}) return d; d = addD(d, -1); } return d; })()`);
+  const calc = () => JSON.parse(run(`JSON.stringify((() => { const r = wCalc('sama', '${day}', '${day}', wIdx()); const d = r.days[0]; return { open: d.open, dayWorked: d.worked, ot: d.ot, def: d.def, worked: r.worked, expected: r.expected, deficit: r.deficit, overtime: r.overtime, badge: wBadge(d) }; })())`));
+  doc(run, 'att', 'a1', { u: 'sama', day, in: run(`toMs('${day}','08:00')`), out: 0 });
+  let r = calc();
+  assert.equal(r.open, true); assert.equal(r.dayWorked, 0);
+  assert.equal(r.ot, 0); assert.equal(r.def, 0);
+  assert.equal(r.worked, 0); assert.equal(r.deficit, 0); assert.equal(r.overtime, 0); assert.equal(r.expected, 8 * 36e5);
+  assert.match(r.badge, /st o/); assert.match(r.badge, /خروج ثبت نشده/);
+  run('D.att = new Map();');
+  doc(run, 'att', 'a1', { u: 'sama', day, in: run(`toMs('${day}','08:00')`), out: run(`toMs('${day}','10:00')`) });
+  doc(run, 'att', 'a2', { u: 'sama', day, in: run(`toMs('${day}','11:00')`), out: 0 });
+  r = calc();
+  assert.equal(r.open, true); assert.equal(r.dayWorked, 2 * 36e5);
+  assert.equal(r.worked, 2 * 36e5);
+  assert.equal(r.ot, 0); assert.equal(r.def, 0); assert.equal(r.deficit, 0); assert.equal(r.overtime, 0);
+  assert.match(r.badge, /خروج ثبت نشده/);
+});
+
+test('پایش ساعات کاری: روز آینده در جمع‌ها نمی‌آید؛ مرخصی ساعتی ناقص کسری باقی‌مانده را نشان می‌دهد و پوشش کامل برچسب مرخصی دارد', () => {
+  const { run } = load();
+  const offWd = 4;
+  const wh = Array.from({ length: 7 }, (_, i) => i === offWd ? [] : [['08:00', '16:00']]);
+  setup(run, { id: 'admin', name: 'دکتر', role: 'admin' });
+  doc(run, 'cfg', 'sama', { perm: { att: 1, lv: 1 }, zn: [1], quota: 26, wh });
+  const fut = run(`(() => { let d = addD(today(), 1); for (let i = 0; i < 8; i++) { if (pIdx(d) !== ${offWd}) return d; d = addD(d, 1); } return d; })()`);
+  let r = JSON.parse(run(`JSON.stringify((() => { const r = wCalc('sama', '${fut}', '${fut}', wIdx()); const d = r.days[0]; return { future: d.future, worked: r.worked, expected: r.expected, workDays: r.workDays, deficit: r.deficit, overtime: r.overtime, leave: r.leave, badge: wBadge(d) }; })())`));
+  assert.equal(r.future, true);
+  assert.equal(r.worked, 0); assert.equal(r.expected, 0); assert.equal(r.workDays, 0); assert.equal(r.deficit, 0); assert.equal(r.overtime, 0); assert.equal(r.leave, 0);
+  assert.match(r.badge, /در آینده/);
+  const day = run(`(() => { let d = addD(today(), -1); for (let i = 0; i < 8; i++) { if (pIdx(d) !== ${offWd}) return d; d = addD(d, -1); } return d; })()`);
+  doc(run, 'lv', 'l1', { u: 'sama', day, t: 'h', f: '09:00', to: '11:00', h: 2, st: 'ok' });
+  r = JSON.parse(run(`JSON.stringify((() => { const r = wCalc('sama', '${day}', '${day}', wIdx()); const d = r.days[0]; return { worked: r.worked, expected: r.expected, leave: r.leave, deficit: r.deficit, overtime: r.overtime, badge: wBadge(d) }; })())`));
+  assert.equal(r.worked, 0); assert.equal(r.leave, 2 * 36e5); assert.equal(r.expected, 6 * 36e5); assert.equal(r.deficit, 6 * 36e5); assert.equal(r.overtime, 0);
+  assert.match(r.badge, /st c/); assert.match(r.badge, /− ۶:۰۰/); assert.ok(!/st l/.test(r.badge)); assert.ok(!r.badge.includes('مرخصی'));
+  run(`S.wfrom='${day}'; S.wto='${day}'; S.dtu='sama'; S.wp=null;`);
+  const html = run('V.dat()');
+  assert.ok(html.includes('<span class="st c">− ۶:۰۰</span>'));
+  assert.ok(!html.includes('<span class="st l">مرخصی</span>'));
+  assert.match(html, /dayfoot/);
+  assert.match(html, /کارکرد روز: ۰ ساعت/);
+  assert.match(html, /انتظار: ۶ ساعت/);
+  assert.match(html, /مرخصی تأییدشده: ۲ ساعت/);
+  // approved hourly leave partially covering the 8h day (4h) => deficit badge remains, not مرخصی
+  run('D.lv = new Map();');
+  doc(run, 'lv', 'l3', { u: 'sama', day, t: 'h', f: '08:00', to: '12:00', h: 4, st: 'ok' });
+  r = JSON.parse(run(`JSON.stringify((() => { const r = wCalc('sama', '${day}', '${day}', wIdx()); const d = r.days[0]; return { worked: r.worked, expected: r.expected, leave: r.leave, deficit: r.deficit, overtime: r.overtime, badge: wBadge(d) }; })())`));
+  assert.equal(r.worked, 0); assert.equal(r.leave, 4 * 36e5); assert.equal(r.expected, 4 * 36e5); assert.equal(r.deficit, 4 * 36e5); assert.equal(r.overtime, 0);
+  assert.match(r.badge, /st c/); assert.match(r.badge, /− ۴:۰۰/); assert.ok(!/st l/.test(r.badge)); assert.ok(!r.badge.includes('مرخصی'));
+  // approved hourly leave fully covering the 8h day => مرخصی badge
+  run('D.lv = new Map();');
+  doc(run, 'lv', 'l2', { u: 'sama', day, t: 'h', f: '08:00', to: '16:00', h: 8, st: 'ok' });
+  r = JSON.parse(run(`JSON.stringify((() => { const r = wCalc('sama', '${day}', '${day}', wIdx()); const d = r.days[0]; return { worked: r.worked, expected: r.expected, leave: r.leave, deficit: r.deficit, overtime: r.overtime, badge: wBadge(d) }; })())`));
+  assert.equal(r.worked, 0); assert.equal(r.leave, 8 * 36e5); assert.equal(r.expected, 0); assert.equal(r.deficit, 0); assert.equal(r.overtime, 0);
+  assert.equal(r.badge, '<span class="st l">مرخصی</span>');
+});
+
+test('پایش ساعات کاری: بازه پیش‌فرض این ماه است؛ پیش‌فرض‌ها، اصلاح ترتیب تاریخ و سقف یک سال', () => {
+  const { run } = load();
+  setup(run, { id: 'admin', name: 'دکتر', role: 'admin' });
+  const t = run('today()'), ms = run('monStart()');
+  let r = JSON.parse(run('JSON.stringify(wRange())'));
+  assert.equal(r.from, ms); assert.equal(r.to, t);
+  let html = run('V.dat()');
+  assert.ok(html.includes('<button class="chip on" data-c="wPreset" data-a="[&quot;month&quot;]">این ماه</button>'));
+  run("F.wPreset('d7')");
+  assert.equal(run('S.wfrom'), run('addD(today(), -6)'));
+  assert.equal(run('S.wto'), t); assert.equal(run('S.wp'), 'd7');
+  run("F.wPreset('d30')");
+  assert.equal(run('S.wfrom'), run('addD(today(), -29)'));
+  assert.equal(run('S.wto'), t); assert.equal(run('S.wp'), 'd30');
+  run("F.wPreset('month')");
+  assert.equal(run('S.wfrom'), ms); assert.equal(run('S.wto'), t); assert.equal(run('S.wp'), 'month');
+  // from > to => to corrected to from
+  run('F.wFrom(addD(today(), 3))');
+  assert.equal(run('S.wp'), null);
+  assert.equal(run('S.wfrom'), run('addD(today(), 3)'));
+  assert.equal(run('S.wto'), run('S.wfrom'));
+  // to < from => from corrected to to
+  run('S.wfrom = addD(today(), -5); S.wto = today(); F.wTo(addD(today(), -8));');
+  assert.equal(run('S.wfrom'), run('addD(today(), -8)'));
+  assert.equal(run('S.wto'), run('addD(today(), -8)'));
+  // MAXSPAN cap when changing from
+  run('S.wfrom = addD(today(), -10); S.wto = today(); F.wFrom(addD(today(), -400));');
+  assert.equal(run('dnum(S.wto) - dnum(S.wfrom)'), 366);
+  assert.equal(run('S.wfrom'), run('addD(today(), -400)'));
+  // MAXSPAN cap when changing to
+  run('S.wfrom = addD(today(), -400); S.wto = addD(today(), -390); F.wTo(today());');
+  assert.equal(run('dnum(S.wto) - dnum(S.wfrom)'), 366);
+  assert.equal(run('S.wto'), t);
+  assert.equal(run('S.wfrom'), run('addD(today(), -366)'));
+  // manual range reflected in V.dat
+  const f = run('addD(today(), -3)'), tt = run('addD(today(), -2)');
+  run(`S.wfrom='${f}'; S.wto='${tt}'; S.wp=null; S.dtu='sama';`);
+  html = run('V.dat()');
+  const fTxt = run(`fd('${f}')`), tTxt = run(`fd('${tt}')`);
+  assert.ok(html.includes(`از ${fTxt} تا ${tTxt} · ۲ روز`));
+  assert.equal((html.match(/class="at"/g) || []).length, 2);
+  assert.ok(!html.includes('class="chip on"'));
+});
+
+test('تنظیمات کاربران: نمایش و ویرایش ساعات شیفت هفتگی فقط توسط مدیر و بدون آسیب به بقیه cfg', () => {
+  const { run } = load();
+  setup(run, { id: 'admin', name: 'دکتر', role: 'admin' });
+  doc(run, 'cfg', 'sama', { perm: { att: 1, lv: 1 }, zn: [1, 3], quota: 26, usedBase: 5, hd: 0, tb: 1, wm: 0 });
+  assert.ok(run('usrCards()').includes('۶ روز · ۴۸ ساعت در هفته'));
+  run("F.uOpen('sama')");
+  let html = run('V.usr()');
+  assert.match(html, /ساعات شیفت هفتگی/);
+  assert.equal((html.match(/class="whr /g) || []).length, 7);
+  assert.equal((html.match(/class="dchip/g) || []).length, 7);
+  assert.match(html, /جمع هفته:/);
+  assert.match(html, /۴۸ ساعت/);
+  assert.equal((html.match(/class="whr g2"/g) || []).length, 6);
+  assert.equal((html.match(/class="whr offr"/g) || []).length, 1);
+  // Friday enabled
+  run("F.whTog('sama', 6)");
+  assert.deepEqual(JSON.parse(run('JSON.stringify(whOf("sama")[6])')), [['08:00', '16:00']]);
+  assert.equal(run('weekMin(whOf("sama"))'), 56 * 60);
+  let c = JSON.parse(run('JSON.stringify(G("cfg", "sama"))'));
+  assert.deepEqual(c.perm, { att: 1, lv: 1 });
+  assert.deepEqual(c.zn, [1, 3]);
+  assert.equal(c.quota, 26); assert.equal(c.usedBase, 5); assert.equal(c.tb, 1); assert.equal(c.hd, 0); assert.equal(c.wm, 0);
+  // second segment
+  run("F.whAdd('sama', 6)");
+  assert.deepEqual(JSON.parse(run('JSON.stringify(whOf("sama")[6])')), [['08:00', '16:00'], ['16:00', '20:00']]);
+  assert.equal(run('weekMin(whOf("sama"))'), 60 * 60);
+  // valid time edit
+  run("F.whTime('18:00', 'sama', 6, 1, 1)");
+  assert.deepEqual(JSON.parse(run('JSON.stringify(whOf("sama")[6])')), [['08:00', '16:00'], ['16:00', '18:00']]);
+  const beforeBad = run('JSON.stringify(G("cfg", "sama"))');
+  run("F.whTime('15:00', 'sama', 6, 1, 1); F.whTime('25:00', 'sama', 6, 1, 1);");
+  assert.equal(run('JSON.stringify(G("cfg", "sama"))'), beforeBad);
+  assert.equal(run('weekMin(whOf("sama"))'), 58 * 60);
+  // delete second segment
+  run("F.whDel('sama', 6)");
+  assert.deepEqual(JSON.parse(run('JSON.stringify(whOf("sama")[6])')), [['08:00', '16:00']]);
+  assert.equal(run('weekMin(whOf("sama"))'), 56 * 60);
+  // disable Friday
+  run("F.whTog('sama', 6)");
+  assert.deepEqual(JSON.parse(run('JSON.stringify(whOf("sama")[6])')), []);
+  assert.equal(run('weekMin(whOf("sama"))'), 48 * 60);
+  assert.equal(run('workDayCount(whOf("sama"))'), 6);
+  c = JSON.parse(run('JSON.stringify(G("cfg", "sama"))'));
+  assert.deepEqual(c.perm, { att: 1, lv: 1 });
+  assert.deepEqual(c.zn, [1, 3]);
+  assert.equal(c.quota, 26); assert.equal(c.usedBase, 5); assert.equal(c.tb, 1); assert.equal(c.hd, 0); assert.equal(c.wm, 0);
+  assert.equal(run("A('lg').filter(l => l.t.includes('ساعات شیفت')).length"), 5);
+  // non-admin cannot change
+  const beforeStaff = run('JSON.stringify(G("cfg", "sama").wh)');
+  run("ME = { id: 'sama', name: 'سما', role: 'staff' }; F.whTog('sama', 0); F.whAdd('sama', 6); F.whTime('09:00', 'sama', 0, 0, 0);");
+  assert.equal(run('JSON.stringify(G("cfg", "sama").wh)'), beforeStaff);
+});
+
+test('کاربر جدید: یادداشت شیفت پیش‌فرض در فرم و wh پیش‌فرض در سند cfg', async () => {
+  const { run } = load();
+  setup(run, { id: 'admin', name: 'دکتر', role: 'admin' });
+  const sheet = run('nuSheet()');
+  assert.match(sheet, /ساعات شیفت هفتگی \(پیش.فرض\)/);
+  assert.ok(sheet.includes('۴۸ ساعت در هفته'));
+  assert.ok(sheet.includes('شنبه تا پنجشنبه'));
+  run("api = async () => ({}); pull = async () => {};");
+  run(`$('nu').value = 'newbie'; $('nn').value = 'کاربر تازه'; $('np').value = 'secret123'; $('nr').value = 'staff'; $('nq').value = '26';
+    ['att', 'lv', 'rp', 'ex', 'sh'].forEach(k => { $('np_' + k).checked = true; });
+    $('np_vr').checked = false;
+    $('np_hd').checked = false; $('np_tb').checked = false; $('np_wm').checked = false; $('np_rcv').checked = false;
+    $('np_z1').checked = true; $('np_z2').checked = false; $('np_z3').checked = false;`);
+  await run('F.addU()');
+  const c = JSON.parse(run('JSON.stringify(G("cfg", "newbie"))'));
+  assert.ok(Array.isArray(c.wh));
+  assert.equal(c.wh.length, 7);
+  assert.equal(run('weekMin(G("cfg", "newbie").wh)'), 48 * 60);
+  assert.equal(run('workDayCount(G("cfg", "newbie").wh)'), 6);
+  assert.deepEqual(c.wh[6], []);
+  assert.deepEqual(c.wh[0], [['08:00', '16:00']]);
+  assert.equal(c.quota, 26);
+  assert.equal(c.usedBase, 0);
+  assert.deepEqual(c.perm, { att: 1, lv: 1, rp: 1, ex: 1, sh: 1, vr: 0 });
+  assert.deepEqual(c.zn, [1]);
+  assert.equal(c.hd, 0); assert.equal(c.tb, 0); assert.equal(c.wm, 0);
 });

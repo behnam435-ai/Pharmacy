@@ -1,4 +1,5 @@
 import { tehranNow } from '../finance/lib/time.js';
+import { isValidIso } from '../util.js';
 // Cloudflare Worker API  →  /api/*      (D1 binding name: DB)
 // Generic document store: every record is a "doc" {c: collection, id, d: JSON}.
 // The server only authenticates, checks permissions and stores docs;
@@ -93,7 +94,7 @@ async function sync(url, me, DB) {
   let sql = 'SELECT c,id,d,ts,del FROM docs WHERE ts>=?1', args = [since];
   if (me.role !== 'admin') {
     const cf = await cfgOf(DB, me.id), zs = cf.zn || [];
-    const extra = (cf.hd ? " OR c='sh'" : '') + ((cf.perm || {}).vr ? " OR c='rp'" : '') + ((cf.tb || cf.hd) ? " OR c='ex'" : '') + (cf.wm ? " OR c='od'" : '');   // مسئول تبادل همه‌ی اقلام تاریخ نزدیک را می‌بیند
+    const extra = (cf.hd ? " OR c='sh' OR c='tk'" : '') + ((cf.perm || {}).vr ? " OR c='rp'" : '') + ((cf.tb || cf.hd) ? " OR c='ex'" : '') + (cf.wm ? " OR c='od'" : '');   // مسئول تبادل همه‌ی اقلام تاریخ نزدیک را می‌بیند
     const zp = zs.length ? zs.map((_, i) => '?' + (3 + i)).join(',') : '-1';
     sql += ` AND ( c='inv'
       OR (c='cfg' AND (id=?2 OR id='site'))
@@ -117,7 +118,7 @@ async function sync(url, me, DB) {
 }
 
 // ---- writing: permission rules for non-admin users
-function canWrite(me, cf, c, id, d, old, del) {
+async function canWrite(me, cf, c, id, d, old, del, exists, DB) {
   const p = cf.perm || {};
   switch (c) {
     case 'att': return d.u === me.id && p.att && (!old || old.u === me.id) && !del;
@@ -128,7 +129,19 @@ function canWrite(me, cf, c, id, d, old, del) {
       return d.u === me.id && (p.sh || cf.hd) && (!old || old.u === me.id);
     case 'pr': return d.u === me.id && !old && !del;
     case 'nt': return old ? (old.to === me.id && d.to === old.to && d.t === old.t && !del) : !del;
-    case 'tk': return d.to === me.id && (!old || old.to === me.id) && !del;
+    case 'tk': {
+      if (d.to === me.id && (!exists || (old && old.to === me.id)) && !del) return true;
+      if (!cf.hd || exists || old || del || d.to === me.id) return false;
+      const keys = Object.keys(d), K = ['t', 'msg', 'to', 'd', 'rep', 'st'];
+      if (!keys.every(k => K.includes(k))) return false;
+      if (d.rep !== 'once' || d.st !== 'open') return false;
+      if (typeof d.t !== 'string' || !d.t.trim()) return false;
+      if (d.msg !== null && typeof d.msg !== 'string') return false;
+      if (typeof d.to !== 'string' || !d.to || d.to.length > 64) return false;
+      const target = await DB.prepare('SELECT id FROM users WHERE id=?1 AND active=1').bind(d.to).first();
+      if (!target) return false;
+      return isValidIso(d.d);
+    }
     case 'ex':                                   // هر پرسنلِ همان ناحیه می‌تواند وضعیت/تعداد/تیک را به‌روز کند؛ حذف فقط ثبت‌کننده
       if (cf.hd && old && d.n === old.n && d.z === old.z && !del) return true;      // مسئول شیفت: تأیید/رد «امحا شده» در همه‌ی ناحیه‌ها
       if (!(cf.zn || []).includes(d.z)) return false;
@@ -152,7 +165,7 @@ async function push(req, me, DB) {
     if (js.length > MAXD) { bad.push({ c, id, why: 'size' }); continue; }
     const old = await DB.prepare('SELECT d,del FROM docs WHERE c=?1 AND id=?2').bind(c, id).first();
     const od = old && !old.del ? JSON.parse(old.d) : null;
-    if (me.role !== 'admin' && !canWrite(me, cf, c, id, d || {}, od, !!del)) { bad.push({ c, id, why: 'denied' }); continue; }
+    if (me.role !== 'admin' && !(await canWrite(me, cf, c, id, d || {}, od, !!del, !!old, DB))) { bad.push({ c, id, why: 'denied' }); continue; }
     const f = OWN[c], owner = String((f && ((d || {})[f] || (od && od[f]))) || '');
     st.push(DB.prepare('INSERT INTO docs(c,id,owner,d,ts,del) VALUES(?1,?2,?3,?4,?5,?6) ON CONFLICT(c,id) DO UPDATE SET owner=?3,d=?4,ts=?5,del=?6')
       .bind(c, id, owner, js, now + i++, del ? 1 : 0));

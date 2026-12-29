@@ -8,7 +8,8 @@ import {
   weekdayJs, isValidJalali, jalaliYearLength,
 } from './lib/jalali.js';
 import { makeCalendar, parseHolidayApiResponse } from './lib/calendar.js';
-import { buildForecast, evaluateNewCheck, monthlyTotals, roundDiv } from './lib/forecast.js';
+import { buildForecast, evaluateNewCheck, monthlyTotals, projectedBalanceFor, roundDiv } from './lib/forecast.js';
+import { recurringOccurrences, addJalaliMonths } from './lib/recurring.js';
 import { parseCheckText } from './lib/parser.js';
 import { evaluationMessage, fmtToman, fmtDate } from './lib/messages.js';
 import { tehranNow } from './lib/time.js';
@@ -31,12 +32,17 @@ function forecastInput(state, { excludeCheckId = null, extraHorizonTo = null } =
     horizon += Math.max(0, diffDays(state.today, state.anchor.date));
     if (extraHorizonTo) horizon = Math.max(horizon, diffDays(extraHorizonTo, state.anchor.date));
   }
+  const currentMonthKey = jalaliMonthKey(state.today);
   return {
     today: state.today,
     calendar,
     anchor: state.anchor,
     sales: state.sales,
     checks: state.checks.filter((c) => c.id !== excludeCheckId),
+    recurring: recurringOccurrences(s.recurring, {
+      fromMonthKey: '1300-01',
+      throughMonthKey: addJalaliMonths(currentMonthKey, 12),
+    }),
     settings: {
       depositPct: s.deposit_ratio,
       delayDays: s.deposit_delay_days,
@@ -83,7 +89,7 @@ function buildAlerts(state, input, f) {
     if (f.avg.value != null) {
       const dailyDeposit = roundDiv(f.avg.value, s.deposit_ratio);
       const heavy = f.days.filter((d) => d.date >= state.today && d.outflow > s.heavy_day_multiple * dailyDeposit && d.outflow > 0);
-      if (heavy.length) add('yellow', 'heavy_days', `در ${heavy.length} روز مجموع چک‌ها بیش از ${s.heavy_day_multiple} برابر واریزی روزانهٔ معمول است؛ اولین روز: ${fmtDate(heavy[0].date)}.`, { dates: heavy.slice(0, 10).map((d) => d.date) });
+      if (heavy.length) add('yellow', 'heavy_days', `در ${heavy.length} روز مجموع تعهدات بیش از ${s.heavy_day_multiple} برابر واریزی روزانهٔ معمول است؛ اولین روز: ${fmtDate(heavy[0].date)}.`, { dates: heavy.slice(0, 10).map((d) => d.date) });
     }
     for (const w of f.warnings) {
       if (w.code === 'no_sales_data') add('info', w.code, 'هیچ فروش واقعی ثبت نشده؛ فروش پیش‌بینی‌شده صفر در نظر گرفته می‌شود و پیش‌بینی تخمینی است.');
@@ -94,15 +100,19 @@ function buildAlerts(state, input, f) {
     if (age > 3) add('info', 'old_balance', `آخرین موجودی ${age} روز پیش ثبت شده؛ برای دقت بیشتر موجودی را به‌روز کنید.`);
   }
 
-  // سقف ماهانه: ماه‌هایی که چک دارند
-  const totals = monthlyTotals(state.checks.filter((c) => c.due_date >= state.today));
+  // سقف ماهانه: ماه‌هایی که چک یا پرداخت ماهانه دارند
+  const recurring = input.recurring || [];
+  const totals = monthlyTotals(
+    state.checks.filter((c) => c.due_date >= state.today),
+    recurring.filter((r) => r.due_date >= state.today),
+  );
   const warnPct = s.limit_warn_pct;
   for (const [key, total] of Object.entries(totals)) {
     const limit = state.limits[key];
     if (limit == null) continue;
     const [jy, jm] = key.split('-').map(Number);
-    if (total > limit) add('red', 'over_limit', `جمع چک‌های ${monthName(jm)} ${jy} (${fmtToman(total)}) از سقف ${fmtToman(limit)} بیشتر است.`, { month: key });
-    else if (total * 100 >= limit * warnPct) add('yellow', 'near_limit', `جمع چک‌های ${monthName(jm)} ${jy} به ${warnPct}٪ سقف (${fmtToman(limit)}) رسیده است.`, { month: key });
+    if (total > limit) add('red', 'over_limit', `جمع تعهدات ${monthName(jm)} ${jy} (${fmtToman(total)}) از سقف ${fmtToman(limit)} بیشتر است.`, { month: key });
+    else if (total * 100 >= limit * warnPct) add('yellow', 'near_limit', `جمع تعهدات ${monthName(jm)} ${jy} به ${warnPct}٪ سقف (${fmtToman(limit)}) رسیده است.`, { month: key });
   }
   return alerts;
 }
@@ -126,29 +136,32 @@ const handlers = {
     const alerts = buildAlerts(state, input, f);
     const { jy, jm } = isoToJalali(state.today);
     const [ny, nm] = nextMonth(jy, jm);
+    const recurring = input.recurring || [];
     const active = state.checks.filter((c) => c.status !== 'cancelled' && c.due_date >= state.today);
     const sum = (arr) => arr.reduce((a, c) => a + c.amount, 0);
-    const in7 = active.filter((c) => c.due_date <= addDays(state.today, 6));
-    const totals = monthlyTotals(state.checks);
+    const weekEnd = addDays(state.today, 6);
+    const in7 = active.filter((c) => c.due_date <= weekEnd);
+    const recFuture = recurring.filter((r) => r.due_date >= state.today);
+    const recIn7 = recFuture.filter((r) => r.due_date <= weekEnd);
+    const totals = monthlyTotals(state.checks, recurring);
     const curKey = monthKeyOf(jy, jm);
+    const nextKey = monthKeyOf(ny, nm);
     const data = {
       today: state.today,
       status: overallStatus(alerts),
       alerts,
       balance: state.anchor ? { amount: state.anchor.balance, date: state.anchor.date } : null,
-      checks_next7: { total: sum(in7), count: in7.length },
+      balance_today: projectedBalanceFor(f, state.anchor, state.today),
+      checks_next7: { total: sum(in7) + sum(recIn7), count: in7.length },
       checks_this_month: { key: curKey, total: totals[curKey] || 0, limit: state.limits[curKey] ?? null },
-      checks_next_month: { key: monthKeyOf(ny, nm), total: totals[monthKeyOf(ny, nm)] || 0, limit: state.limits[monthKeyOf(ny, nm)] ?? null },
-      future_obligations: sum(active),
+      checks_next_month: { key: nextKey, total: totals[nextKey] || 0, limit: state.limits[nextKey] ?? null },
+      future_obligations: sum(active) + sum(recFuture),
       forecast_ok: f.ok,
       missing: f.ok ? [] : f.missing,
     };
     if (f.ok) {
       data.average_daily_sales = f.avg.value;
       data.average_records = f.avg.count;
-      data.end_of_month_balance = f.monthEnds[curKey] ?? null;
-      const future = f.days.filter((d) => d.date >= state.today);
-      data.future_deposits = future.reduce((a, d) => a + d.inflow, 0);
       data.min = f.min;
       data.is_estimate = f.isEstimate;
     }
@@ -181,12 +194,22 @@ const handlers = {
       if (!byDate.has(c.due_date)) byDate.set(c.due_date, []);
       byDate.get(c.due_date).push(c);
     }
+    const key = monthKeyOf(jy, jm);
+    // رخدادها فقط تا ماه جاری+۱۲ تولید می‌شوند؛ اما هر رخدادی که سررسیدش در این ماه است
+    // نمایش داده می‌شود (مثلاً روز ۳۱ ماه +۱۲ که به روز ۱ ماه +۱۳ منتقل شده است).
+    const recurring = (input.recurring || []).filter((r) => r.due_date >= range.start && r.due_date <= range.end);
+    const recByDate = new Map();
+    for (const r of recurring) {
+      if (!recByDate.has(r.due_date)) recByDate.set(r.due_date, []);
+      recByDate.get(r.due_date).push({ id: r.id, type: r.type, label: r.label, amount: r.amount });
+    }
     const days = [];
     const len = jalaliMonthLength(jy, jm);
     for (let d = 1; d <= len; d++) {
       const iso = jalaliToIso(jy, jm, d);
       const list = byDate.get(iso) || [];
       const active = list.filter((c) => c.status !== 'cancelled');
+      const recs = recByDate.get(iso) || [];
       const h = cal.holidayInfo(iso);
       days.push({
         date: iso, jd: d, weekday: weekdayJs(iso),
@@ -197,13 +220,15 @@ const handlers = {
         checks_count: active.length,
         checks_total: active.reduce((a, c) => a + c.amount, 0),
         checks: list.map((c) => ({ id: c.id, payee: c.payee, amount: c.amount, status: c.status, check_number: c.check_number, bank: c.bank, description: c.description })),
+        recurring_count: recs.length,
+        recurring_total: recs.reduce((a, r) => a + r.amount, 0),
+        recurring: recs,
         closing: closing.has(iso) ? closing.get(iso) : null,
         status: closing.has(iso) ? dayColor(closing.get(iso), state.settings.safety_margin) : null,
         has_actual_sales: state.sales.has(iso),
       });
     }
-    const totals = monthlyTotals(state.checks);
-    const key = monthKeyOf(jy, jm);
+    const totals = monthlyTotals(state.checks, recurring);
     return {
       jy, jm, month_name: monthName(jm), days,
       month_total: totals[key] || 0, limit: state.limits[key] ?? null,
@@ -354,6 +379,27 @@ const handlers = {
     const patch = validateSettingsPatch(b.settings);
     await saveSettings(ctx.db, patch);
     return { settings: await getSettings(ctx.db) };
+  },
+
+  async 'recurring.save'(b, ctx) {
+    const type = b.type;
+    if (type !== 'rent' && type !== 'salary') throw new ApiError(400, 'نوع پرداخت ماهانه نامعتبر است.', 'bad_type');
+    const label = type === 'rent' ? 'اجاره' : 'حقوق';
+    const amount = reqAmount(b.amount, `مبلغ ${label}`);
+    const day = reqInt(b.day, `روز ${label}`, { min: 1, max: 31 });
+    const { jy, jm } = isoToJalali(nowInfo(ctx).date);
+    const from = monthKeyOf(jy, jm);
+    const settings = await getSettings(ctx.db);
+    const current = settings.recurring && typeof settings.recurring === 'object' ? settings.recurring : {};
+    const copy = (rows) => (Array.isArray(rows) ? rows.map((x) => ({ amount: x.amount, day: x.day, from: x.from })) : []);
+    const next = { rent: copy(current.rent), salary: copy(current.salary) };
+    const idx = next[type].findIndex((x) => x.from === from);
+    if (idx >= 0) next[type][idx] = { amount, day, from };
+    else next[type].push({ amount, day, from });
+    const patch = validateSettingsPatch({ recurring: next });
+    await saveSettings(ctx.db, patch);
+    const saved = await getSettings(ctx.db);
+    return { recurring: saved.recurring };
   },
 
   async 'limits.list'(b, ctx) {

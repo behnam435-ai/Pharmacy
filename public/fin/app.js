@@ -131,6 +131,9 @@ const TABS = [
   ['sales', 'فروش', '＄'], ['order', 'سفارش', '☰'], ['settings', 'تنظیمات', '⚙'],
 ];
 const state = { tab: 'dashboard', cal: null, chk: null };
+// وضعیت باز/بستهٔ کارت‌های بازشوندهٔ تنظیمات؛ با rerender (refresh) حفظ می‌شود
+const openCards = { assumptions: false, holidays: false };
+const cardOpen = (key) => ({ open: openCards[key], ontoggle: (e) => { openCards[key] = e.currentTarget.open; } });
 const salesUi = { mode: 'range', from: addIsoDays0(-60), to: todayIso(), day: todayIso(), method: '' };   // وضعیت فیلتر فروش
 let view;
 
@@ -146,6 +149,7 @@ let showSeq = 0;
 async function show(tab = state.tab, { fresh = false } = {}) {
   const my = ++showSeq;
   state.tab = tab;
+  if (tab !== 'settings') { openCards.assumptions = false; openCards.holidays = false; } // با ترک تنظیمات، کارت‌ها دوباره بسته شروع می‌شوند
   document.querySelectorAll('nav.tabs button').forEach((b) => (b.dataset.tab === tab ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')));
   const cached = !fresh && SWR_TABS.has(tab) ? last.get(tab) : null;
   view.replaceChildren(...(cached || [el('p', { class: 'empty' }, 'در حال بارگذاری…')]));
@@ -296,14 +300,18 @@ const screens = {
       el('button', { class: 'btn primary', onclick: () => checkSheet() }, 'ثبت چک'),
       el('button', { class: 'btn', onclick: () => salesSheet() }, 'ثبت فروش امروز')));    // ثبت موجودی از تقویم (روی هر روز) انجام می‌شود
     const lim = (o) => (o.limit != null ? `سقف: ${mil(o.limit)}` : 'سقف تعیین نشده');
+    const bt = d.balance_today;
+    const balanceValue = bt ? mil(bt.amount) : '—';
+    const balanceSub = !bt ? 'ثبت نشده'
+      : bt.source === 'anchor'
+        ? 'تاریخ ' + fa(formatJalali(bt.date)) + (bt.estimated ? ' · تخمینی' : '')
+        : 'پیش‌بینی امروز' + (bt.estimated ? ' · تخمینی' : '');
     nodes.push(el('div', { class: 'grid' },
-      stat('موجودی فعلی', d.balance ? mil(d.balance.amount) : '—', d.balance ? 'تاریخ ' + fa(formatJalali(d.balance.date)) : 'ثبت نشده'),
+      stat('موجودی فعلی', balanceValue, balanceSub),
       stat('میانگین فروش روزانه', mil(d.average_daily_sales), d.average_records != null ? `از ${fa(d.average_records)} روز کاری` : ''),
       stat('چک‌های ۷ روز آینده', mil(d.checks_next7.total), fa(d.checks_next7.count) + ' چک'),
       stat('چک‌های این ماه', mil(d.checks_this_month.total), lim(d.checks_this_month)),
       stat('چک‌های ماه آینده', mil(d.checks_next_month.total), lim(d.checks_next_month)),
-      stat('موجودی پایان ماه (پیش‌بینی)', mil(d.end_of_month_balance), d.is_estimate ? 'تخمینی' : ''),
-      stat('واریزی‌های پیش‌بینی‌شده', mil(d.future_deposits), 'از امروز تا پایان افق'),
       stat('کل تعهدات چکی آینده', mil(d.future_obligations), '')));
     if (d.alerts.length) nodes.push(el('h2', {}, 'هشدارها'), ...d.alerts.map((a) => el('div', { class: 'alert ' + a.level }, a.text)));
     return nodes;
@@ -320,12 +328,16 @@ const screens = {
     const today = todayIso();
     for (const day of d.days) {
       const off = !day.is_bank_day || (day.holiday && !day.holiday.is_working_day);
+      const tags = [];
+      if (day.checks_count) tags.push(fa(day.checks_count) + ' چک');
+      if (day.recurring_count) tags.push(...day.recurring.map((r) => r.label));
+      const dayTotal = (day.checks_total || 0) + (day.recurring_total || 0);
       cells.push(el('button', {
         class: `cell ${day.status || ''} ${off ? 'off' : ''} ${day.date === today ? 'today' : ''}`,
-        'aria-label': `${fa(day.jd)} ${JALALI_MONTHS[c.jm - 1]}، ${fa(day.checks_count)} چک`,
+        'aria-label': `${fa(day.jd)} ${JALALI_MONTHS[c.jm - 1]}، ${fa(day.checks_count)} چک` + (day.recurring_count ? '، ' + day.recurring.map((r) => r.label).join('، ') : ''),
         onclick: () => daySheet(day),
       }, el('span', { class: 'd' }, fa(day.jd)),
-      day.checks_count ? el('small', {}, fa(day.checks_count) + ' چک', el('br'), short(day.checks_total) + (day.checks_total >= 1e6 ? 'م' : '')) : null));
+      tags.length ? el('small', {}, tags.join(' · '), el('br'), short(dayTotal) + (dayTotal >= 1e6 ? 'م' : '')) : null));
     }
     return [
       el('div', { class: 'monthbar' },
@@ -334,7 +346,7 @@ const screens = {
         el('button', { class: 'btn', 'aria-label': 'ماه قبل', onclick: () => step(-1) }, '‹')),
       el('div', { class: 'cal' }, cells),
       el('div', { class: 'legend' }, el('span', {}, '■ سبز: مناسب'), el('span', {}, '■ زرد: نزدیک محدودیت'), el('span', {}, '■ قرمز: کسری'), el('span', {}, 'م = میلیون تومان')),
-      el('div', { class: 'stat', style: 'margin-top:12px' }, el('span', {}, 'جمع چک‌های این ماه'), el('strong', {}, mil(d.month_total)),
+      el('div', { class: 'stat', style: 'margin-top:12px' }, el('span', {}, 'جمع تعهدات این ماه'), el('strong', {}, mil(d.month_total)),
         el('em', {}, d.limit != null ? 'سقف: ' + mil(d.limit) : 'سقف تعیین نشده')),
       d.forecast_ok ? null : el('div', { class: 'alert info', style: 'margin-top:10px' }, 'رنگ روزها بعد از ثبت موجودی حساب نمایش داده می‌شود.'),
     ];
@@ -423,7 +435,8 @@ const screens = {
         el('div', { style: 'display:flex;justify-content:space-between' },
           el('b', {}, WEEKDAYS_FA[new Date(x.date + 'T00:00:00Z').getUTCDay()] + ' ' + fa(formatJalali(x.date))),
           el('b', { style: `color:var(--${x.status === 'green' ? 'ok' : x.status === 'yellow' ? 'warn' : 'bad'})` }, mil(x.closing))),
-        el('small', {}, `ورودی ${mil(x.inflow)} • خروجی ${mil(x.outflow)}`, x.salesSource === 'actual' ? ' • فروش واقعی' : '')));
+        el('small', {}, `ورودی ${mil(x.inflow)} • خروجی ${mil(x.outflow)}`, x.salesSource === 'actual' ? ' • فروش واقعی' : '',
+          x.recurring && x.recurring.length ? ' • ' + x.recurring.map((r) => `${r.label} ${mil(r.amount)}`).join('، ') : '')));
     }
     return n;
   },
@@ -447,14 +460,50 @@ const screens = {
         field('حاشیهٔ ایمنی موجودی (تومان)', margin.input, margin.hint),
         field('افق پیش‌بینی (روز)', hor),
         save),
-      el('div', { class: 'card' }, el('b', {}, 'مفروضات ثابت پیش‌بینی'),
+      el('details', { class: 'card', ...cardOpen('assumptions') }, el('summary', {}, el('b', {}, 'مفروضات ثابت پیش‌بینی')),
         el('div', { class: 'fix' }, ['واریز کارت‌خوان ۱۰۰٪', 'تأخیر واریز ۱ روز', 'میانگین فروش ۲۵ روز کاری', 'قطع پاس‌شدن چک ساعت ۱۳', 'ضریب فروش روز تعطیل ۰', 'تعطیل هفتگی: جمعه'].map((t) => el('span', {}, t))),
         el('p', { class: 'hint' }, 'این مقادیر ثابت‌اند و فیلد ندارند؛ فقط روزهای تعطیل رسمی یا تعطیلی داروخانه را پایین‌تر ثبت کنید.')),
+      ...recurringSection(s.recurring),
       ...holNodes,
       ...backupSection(),
     ];
   },
 };
+
+// ---------- پرداخت‌های ماهانه (اجاره و حقوق) ----------
+function recurringSection(recurring) {
+  const t = isoToJalali(todayIso());
+  const curKey = `${t.jy}-${String(t.jm).padStart(2, '0')}`;
+  const curLabel = `${JALALI_MONTHS[t.jm - 1]} ${fa(t.jy)}`;
+  const rec = recurring && typeof recurring === 'object' ? recurring : {};
+  const card = el('div', { class: 'card' }, el('b', {}, 'پرداخت‌های ماهانه (اجاره و حقوق)'),
+    el('p', { class: 'hint' }, `تغییرات از ماه ${curLabel} اعمال می‌شود؛ ماه‌های گذشته با مبالغ قبلی حفظ می‌شوند.`));
+  for (const [type, label] of [['rent', 'اجاره'], ['salary', 'حقوق']]) {
+    const vers = Array.isArray(rec[type]) ? rec[type] : [];
+    const cur = vers.filter((v) => v.from <= curKey).pop() || null;
+    const amt = amountInput(cur ? cur.amount : null);
+    const day = el('input', { inputmode: 'numeric', placeholder: '۱ تا ۳۱', value: cur ? fa(cur.day) : '', dir: 'ltr', style: 'text-align:right', 'aria-label': `روز ${label}` });
+    const btn = el('button', { class: 'btn primary', style: 'width:100%;margin-top:8px' }, `ذخیرهٔ ${label}`);
+    btn.addEventListener('click', guard(btn, async () => {
+      if (amt.get() == null) return toast(`مبلغ ${label} را وارد کنید.`);
+      const d = Number(normalizeDigits(day.value).trim());
+      if (!Number.isInteger(d) || d < 1 || d > 31) return toast('روز باید عددی بین ۱ تا ۳۱ باشد.');
+      await api('recurring.save', { type, amount: amt.get(), day: d });
+      toast(`${label} ذخیره شد.`); refresh();
+    }));
+    const history = vers.length
+      ? vers.slice().reverse().map((v) => {
+        const [vy, vm] = v.from.split('-').map(Number);
+        return el('div', { class: 'hint' }, `از ${JALALI_MONTHS[vm - 1]} ${fa(vy)} • روز ${fa(v.day)} • ${mil(v.amount)}`);
+      })
+      : [el('div', { class: 'hint' }, 'هنوز ثبت نشده است.')];
+    card.append(el('div', { style: 'border-top:1px solid var(--line);margin-top:10px;padding-top:2px' },
+      field(label, amt.input, amt.hint),
+      field('روز ماه (۱ تا ۳۱)', day, el('div', { class: 'hint' }, `ماه اعمال: ${curLabel}`)),
+      btn, el('div', { style: 'margin-top:8px' }, history)));
+  }
+  return [card];
+}
 
 // ---------- تعطیلات ----------
 function holidaySheet() {
@@ -499,19 +548,19 @@ async function holidaysSection() {
   const pasteBtn = el('button', { class: 'btn' }, 'بررسی متن چسبانده‌شده');
   pasteBtn.addEventListener('click', guard(pasteBtn, async () => { const r = await api('holidays.import', { json: paste.value }); showPreview(paste.value, r.preview); }));
   return [
-    el('h2', {}, 'تعطیلات و روزهای کاری'),
-    el('div', { class: 'monthbar' },
-      el('button', { class: 'btn', 'aria-label': 'سال بعد', onclick: () => { st.jy++; refresh(); } }, '›'),
-      el('strong', {}, 'سال ' + fa(st.jy)),
-      el('button', { class: 'btn', 'aria-label': 'سال قبل', onclick: () => { st.jy--; refresh(); } }, '‹')),
-    el('div', { class: 'actions' }, fetchBtn, el('button', { class: 'btn', onclick: holidaySheet }, '+ تعطیلی دستی')),
-    el('p', { class: 'hint' }, 'اگر دریافت خودکار نشد: آدرس api.persian-calendar.ir/api/v1/calendar/get-year/سال را در مرورگر باز کنید، متن را کپی و اینجا بچسبانید.'),
-    paste, pasteBtn, preview,
-    holidays.length ? holidays.map((h) => el('button', { class: 'row', onclick: async () => {
-      if (!confirm('این تعطیلی حذف شود؟')) return;
-      try { await api('holidays.delete', { date: h.date }); toast('حذف شد.'); refresh(); } catch (e) { toast(e.message); }
-    } }, el('span', { class: 'l' }, el('b', {}, h.title), el('small', {}, fa(formatJalali(h.date)), h.is_working_day ? ' • روز کاری' : '')),
-    el('span', { class: 'chip registered' }, h.source === 'api' ? 'سرویس' : 'دستی'))) : el('p', { class: 'empty' }, 'تعطیلاتی برای این سال ثبت نشده است. بدون آن، فقط جمعه‌ها تعطیل حساب می‌شود.'),
+    el('details', { class: 'card', ...cardOpen('holidays') }, el('summary', {}, el('b', {}, 'تعطیلات و روزهای کاری')),
+      el('div', { class: 'monthbar' },
+        el('button', { class: 'btn', 'aria-label': 'سال بعد', onclick: () => { st.jy++; refresh(); } }, '›'),
+        el('strong', {}, 'سال ' + fa(st.jy)),
+        el('button', { class: 'btn', 'aria-label': 'سال قبل', onclick: () => { st.jy--; refresh(); } }, '‹')),
+      el('div', { class: 'actions' }, fetchBtn, el('button', { class: 'btn', onclick: holidaySheet }, '+ تعطیلی دستی')),
+      el('p', { class: 'hint' }, 'اگر دریافت خودکار نشد: آدرس api.persian-calendar.ir/api/v1/calendar/get-year/سال را در مرورگر باز کنید، متن را کپی و اینجا بچسبانید.'),
+      paste, pasteBtn, preview,
+      holidays.length ? holidays.map((h) => el('button', { class: 'row', onclick: async () => {
+        if (!confirm('این تعطیلی حذف شود؟')) return;
+        try { await api('holidays.delete', { date: h.date }); toast('حذف شد.'); refresh(); } catch (e) { toast(e.message); }
+      } }, el('span', { class: 'l' }, el('b', {}, h.title), el('small', {}, fa(formatJalali(h.date)), h.is_working_day ? ' • روز کاری' : '')),
+      el('span', { class: 'chip registered' }, h.source === 'api' ? 'سرویس' : 'دستی'))) : el('p', { class: 'empty' }, 'تعطیلاتی برای این سال ثبت نشده است. بدون آن، فقط جمعه‌ها تعطیل حساب می‌شود.')),
   ];
 }
 
@@ -553,6 +602,12 @@ function daySheet(day) {
     if (day.checks.length) day.checks.forEach((c) => s.append(el('button', { class: 'row', onclick: () => { close(); checkSheet({ ...c, due_date: day.date }); } },
       el('span', { class: 'l' }, el('b', {}, c.payee)), el('span', {}, el('b', {}, mil(c.amount)), ' ', el('span', { class: 'chip ' + c.status }, STATUS_FA[c.status])))));
     else s.append(el('p', { class: 'empty' }, 'چکی ندارد.'));
+    if (day.recurring && day.recurring.length) {
+      s.append(el('h2', {}, `پرداخت‌های ماهانهٔ این روز: ${fa(day.recurring_count)} • ${mil(day.recurring_total)}`));
+      day.recurring.forEach((r) => s.append(el('div', { class: 'row', style: 'cursor:default' },
+        el('span', { class: 'l' }, el('b', {}, r.label), el('small', {}, 'پرداخت ماهانه')),
+        el('span', {}, el('b', {}, mil(r.amount))))));
+    }
     s.append(el('button', { class: 'btn primary', style: 'width:100%;margin-top:8px', onclick: () => { close(); checkSheet(null, day.date); } }, '+ ثبت چک برای این روز'),
       el('div', { class: 'actions' },
         el('button', { class: 'btn', onclick: () => { close(); balanceSheet(day.date); } }, 'ثبت موجودی'),

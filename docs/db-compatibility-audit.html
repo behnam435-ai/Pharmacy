@@ -1,0 +1,696 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>گزارش ممیزی سازگاری دیتابیس‌های واقعی با نسخهٔ فعلی و چک‌لیست اودیت سرور</title>
+<style>
+  :root{
+    --bg:#f3f7f4;
+    --card:#ffffff;
+    --ink:#17251d;
+    --muted:#55665c;
+    --line:#d5e3d9;
+    --brand:#1f6b4a;
+    --brand-soft:#e3f1e8;
+    --ok:#1b6e42;
+    --ok-bg:#e6f4ec;
+    --warn:#8a5a00;
+    --warn-bg:#fff4df;
+    --danger:#a12a2a;
+    --danger-bg:#fdecec;
+    --info:#22527f;
+    --info-bg:#e8f0fb;
+    --code-bg:#0f231a;
+    --code-ink:#d9f3e4;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0;
+    background:var(--bg);
+    color:var(--ink);
+    font:15px/1.9 Tahoma,"Segoe UI",system-ui,-apple-system,"Noto Sans Arabic",sans-serif;
+  }
+  main{max-width:1040px;margin:0 auto;padding:24px 18px 56px}
+  h1{font-size:24px;line-height:1.55;margin:0 0 10px;color:#123c2a}
+  h2{font-size:19px;line-height:1.6;margin:34px 0 12px;padding-bottom:6px;border-bottom:2px solid var(--line);color:var(--brand)}
+  h3{font-size:16px;line-height:1.7;margin:20px 0 8px;color:#1b3f2e}
+  p{margin:8px 0}
+  ul,ol{margin:8px 0;padding-right:22px}
+  li{margin:4px 0}
+  strong{color:#123c2a}
+  a{color:var(--brand)}
+  .report-head{
+    background:var(--card);
+    border:1px solid var(--line);
+    border-radius:16px;
+    padding:20px 22px;
+    margin-bottom:18px;
+    box-shadow:0 2px 10px rgba(23,37,29,.05);
+  }
+  .eyebrow{font-size:12.5px;color:var(--muted);letter-spacing:.2px;margin-bottom:4px}
+  .meta-row{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 14px}
+  .verdict{font-size:16px;margin-top:12px}
+  .kpis{
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(150px,1fr));
+    gap:10px;
+    margin:14px 0 0;
+  }
+  .kpi{
+    background:#f7fbf8;
+    border:1px solid var(--line);
+    border-radius:12px;
+    padding:10px 12px;
+  }
+  .kpi .k{display:block;font-size:12px;color:var(--muted);margin-bottom:2px}
+  .kpi .v{display:block;font-size:17px;font-weight:700;color:#123c2a}
+  .badge{
+    display:inline-block;
+    padding:1px 9px;
+    border-radius:999px;
+    border:1px solid transparent;
+    font-size:12px;
+    font-weight:700;
+    line-height:1.8;
+    white-space:nowrap;
+    vertical-align:middle;
+  }
+  .badge.ok{background:var(--ok-bg);color:var(--ok);border-color:#b9dfc9}
+  .badge.warn{background:var(--warn-bg);color:var(--warn);border-color:#efd29a}
+  .badge.danger{background:var(--danger-bg);color:var(--danger);border-color:#f0bcbc}
+  .badge.info{background:var(--info-bg);color:var(--info);border-color:#bfd3ee}
+  .badge.readonly{background:var(--info-bg);color:var(--info);border-color:#bfd3ee}
+  .badge.backup{background:var(--ok-bg);color:var(--ok);border-color:#b9dfc9}
+  .badge.restart{background:var(--danger-bg);color:var(--danger);border-color:#f0bcbc}
+  .badge.neutral{background:#eef1f4;color:#3c4a55;border-color:#d3dbe2}
+  .callout{
+    background:var(--card);
+    border:1px solid var(--line);
+    border-right:5px solid var(--brand);
+    border-radius:10px;
+    padding:12px 14px;
+    margin:14px 0;
+  }
+  .callout.ok{border-right-color:var(--ok);background:var(--ok-bg)}
+  .callout.warn{border-right-color:#c98a12;background:var(--warn-bg)}
+  .callout.danger{border-right-color:var(--danger);background:var(--danger-bg)}
+  .callout.info{border-right-color:var(--info);background:var(--info-bg)}
+  .callout > :first-child{margin-top:0}
+  .callout > :last-child{margin-bottom:0}
+  nav.toc{
+    background:var(--card);
+    border:1px solid var(--line);
+    border-radius:12px;
+    padding:12px 18px;
+    margin:18px 0;
+  }
+  nav.toc h2{border:0;margin:0 0 6px;padding:0;font-size:16px}
+  nav.toc ol{margin:0;columns:2;column-gap:28px}
+  nav.toc li{break-inside:avoid;margin:2px 0}
+  nav.toc a{text-decoration:none}
+  .table-wrap{
+    overflow-x:auto;
+    border:1px solid var(--line);
+    border-radius:10px;
+    background:var(--card);
+    margin:10px 0 16px;
+  }
+  table{width:100%;border-collapse:collapse;min-width:520px;font-size:14px}
+  th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:right;vertical-align:top}
+  th{background:#eaf3ed;font-weight:700;white-space:nowrap}
+  tbody tr:nth-child(even){background:#fafcfa}
+  tbody tr:last-child td{border-bottom:0}
+  .ltr{direction:ltr;text-align:left}
+  td.ltr,th.ltr{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px}
+  .wide table{min-width:720px}
+  code{
+    direction:ltr;
+    unicode-bidi:embed;
+    font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    font-size:.92em;
+    background:var(--brand-soft);
+    color:#123c2a;
+    padding:1px 5px;
+    border-radius:5px;
+    word-break:break-word;
+  }
+  code.hash{
+    display:inline-block;
+    font-size:12px;
+    line-height:1.6;
+    word-break:break-all;
+    overflow-wrap:anywhere;
+    background:#eef6f1;
+  }
+  pre{
+    direction:ltr;
+    text-align:left;
+    background:var(--code-bg);
+    color:var(--code-ink);
+    padding:12px 14px;
+    border-radius:10px;
+    overflow-x:auto;
+    font:13px/1.7 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+    white-space:pre;
+    tab-size:2;
+    max-width:100%;
+  }
+  pre code{background:transparent;color:inherit;padding:0;font-size:inherit;word-break:normal}
+  .cmd-label{font-size:12px;color:var(--muted);margin:10px 0 2px}
+  .step{
+    background:var(--card);
+    border:1px solid var(--line);
+    border-radius:12px;
+    padding:12px 16px;
+    margin:14px 0;
+  }
+  .step-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:6px}
+  .step-head h3{margin:0}
+  .legend{display:flex;flex-wrap:wrap;gap:10px 16px;margin:8px 0 4px;font-size:13px;color:var(--muted)}
+  .legend span{display:inline-flex;align-items:center;gap:6px}
+  .muted{color:var(--muted)}
+  .small{font-size:13px}
+  .footer{
+    margin-top:34px;
+    padding-top:14px;
+    border-top:1px solid var(--line);
+    color:var(--muted);
+    font-size:13px;
+  }
+  @media (max-width:760px){
+    main{padding:16px 12px 40px}
+    h1{font-size:20px}
+    nav.toc ol{columns:1}
+    table{min-width:480px}
+    .wide table{min-width:620px}
+  }
+  @media print{
+    @page{size:A4;margin:12mm}
+    body{
+      background:#fff;
+      font-size:11pt;
+      line-height:1.75;
+      -webkit-print-color-adjust:exact;
+      print-color-adjust:exact;
+    }
+    main{max-width:none;padding:0}
+    .no-print{display:none!important}
+    .report-head{box-shadow:none;border-color:#999}
+    h1{font-size:18pt}
+    h2{font-size:14pt;margin-top:18pt;break-after:avoid}
+    h3{font-size:12pt;break-after:avoid}
+    .kpi,.callout,.step,.table-wrap,nav.toc{box-shadow:none}
+    .table-wrap{overflow:visible;border-color:#999}
+    table{min-width:0;font-size:9.5pt}
+    .wide table{min-width:0}
+    th,td{padding:5px 6px}
+    thead{display:table-header-group}
+    tr,.callout,.kpi{break-inside:avoid}
+    pre{
+      background:#fff!important;
+      color:#000!important;
+      border:1px solid #888;
+      white-space:pre-wrap;
+      word-break:break-word;
+      font-size:8.5pt;
+      line-height:1.55;
+      overflow:visible;
+    }
+    pre.long{break-inside:auto}
+    pre:not(.long){break-inside:avoid}
+    code{background:#f1f1f1!important;color:#000!important}
+    a{color:inherit;text-decoration:none}
+    .badge{border-color:#888}
+  }
+</style>
+</head>
+<body>
+<main>
+
+<header class="report-head">
+  <div class="eyebrow">pharmacy-merged — ممیزی سازگاری دیتابیس و چک‌لیست اودیت سرور</div>
+  <h1>گزارش ممیزی سازگاری دیتابیس‌های واقعی با نسخهٔ فعلی و چک‌لیست اودیت سرور</h1>
+  <div class="meta-row">
+    <span class="badge info">تاریخ ممیزی: 2026-12-28 (۱۴۰۵/۱۰/۰۷)</span>
+    <span class="badge neutral">دامنه: داروخانه + مالی</span>
+    <span class="badge neutral">روش: کپی‌های موقت، فقط‌خواندنی</span>
+  </div>
+  <div class="callout ok verdict">
+    <strong>حکم نهایی:</strong> سازگار — بدون از دست رفتن داده
+  </div>
+  <div class="kpis">
+    <div class="kpi"><span class="k">دیتابیس‌های بررسی‌شده</span><span class="v">۲</span></div>
+    <div class="kpi"><span class="k">مهاجرت اجراشده روی کپی</span><span class="v">۰</span></div>
+    <div class="kpi"><span class="k">تغییر داده/ساختار</span><span class="v">۰</span></div>
+    <div class="kpi"><span class="k">تست‌های پاس‌شده</span><span class="v">۱۸۳ از ۱۸۶</span></div>
+  </div>
+</header>
+
+<nav class="toc" aria-label="فهرست بخش‌ها">
+  <h2>فهرست</h2>
+  <ol>
+    <li><a href="#sec-2">خلاصهٔ اجرایی</a></li>
+    <li><a href="#sec-3">فایل‌ها و اثرانگشت‌ها (SHA-256)</a></li>
+    <li><a href="#sec-4">روش و اصول ایمنی</a></li>
+    <li><a href="#sec-5">محیط اجرا و ابزارها</a></li>
+    <li><a href="#sec-6">نتایج بازرسی ساختار دیتابیس‌ها</a></li>
+    <li><a href="#sec-7">اعتبارسنجی داده‌ها (فقط شمارش/آمار)</a></li>
+    <li><a href="#sec-8">تست مهاجرت روی کپی</a></li>
+    <li><a href="#sec-9">تست هوک راه‌اندازی (runStartup)</a></li>
+    <li><a href="#sec-10">تست دود HTTP روی کپی</a></li>
+    <li><a href="#sec-11">تست خودکار</a></li>
+    <li><a href="#sec-12">ریسک‌ها و نکات باقی‌مانده</a></li>
+    <li><a href="#sec-13">چک‌لیست عملی اودیت نسخهٔ روی سرور</a></li>
+  </ol>
+</nav>
+
+<h2 id="sec-2">۲) خلاصهٔ اجرایی</h2>
+<ul>
+  <li>هر دو دیتابیس (<code>newpharmacy.db</code> و <code>newfinance.db</code>) با نسخهٔ فعلی سازگارند.</li>
+  <li><code>integrity_check = ok</code> و <code>foreign_key_check = 0</code> در هر دو دیتابیس.</li>
+  <li>هیچ جدول/ستون موردنیاز کم نبود؛ هیچ جدول/ستون اضافه‌ای (به‌جز <code>app_migrations</code> و <code>sqlite_sequence</code> طبیعی) نبود.</li>
+  <li>مهاجرت‌های ثبت‌شده در <code>app_migrations</code> دقیقاً برابر فایل‌های <code>db/pharmacy</code> و <code>db/finance</code> است؛ <code>openAll</code> هیچ مهاجرتی اجرا نکرد (<span class="badge ok">0 applied</span>) و داده‌ای تغییر نکرد.</li>
+  <li><code>runStartup</code> بدون خطا و با دلتای صفر اجرا شد.</li>
+  <li><code>npm test</code>: exit 0 (186 تست، 183 پاس، 0 خطا، 3 skip از قبل موجود مربوط به فایل نمونهٔ اکسل/فونت).</li>
+  <li>فایل‌های اصلی دست‌نخورده ماندند (SHA-256 قبل و بعد یکسان) و هیچ فایل مخزن تغییر نکرد.</li>
+</ul>
+
+<h2 id="sec-3">۳) فایل‌ها و اثرانگشت‌ها (SHA-256 قبل/بعد یکسان)</h2>
+<div class="table-wrap wide">
+  <table>
+    <thead>
+      <tr>
+        <th>فایل</th>
+        <th>SHA-256 قبل از ممیزی</th>
+        <th>SHA-256 بعد از ممیزی</th>
+        <th>وضعیت</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><code>newpharmacy.db</code></td>
+        <td><code class="hash">2fba505461ae7955e9d3ea9b43ffbe7388abfa910b31d4eff2fafa3dc80f51f8</code></td>
+        <td><code class="hash">2fba505461ae7955e9d3ea9b43ffbe7388abfa910b31d4eff2fafa3dc80f51f8</code></td>
+        <td><span class="badge ok">یکسان</span></td>
+      </tr>
+      <tr>
+        <td><code>newfinance.db</code></td>
+        <td><code class="hash">0bcb65be29ce6db1fd853b0c44fd9c49cdb30c1dd7c2933c5b965282a34b76dd</code></td>
+        <td><code class="hash">0bcb65be29ce6db1fd853b0c44fd9c49cdb30c1dd7c2933c5b965282a34b76dd</code></td>
+        <td><span class="badge ok">یکسان</span></td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+<ul>
+  <li>هش ۱۴۴ فایل مخزن قبل و بعد از اجرای <code>npm test</code> یکسان بود.</li>
+  <li>اسکریپت‌ها و کپی‌های ممیزی فقط در پوشهٔ موقت خارج از مخزن ساخته شدند.</li>
+  <li>این اثرانگشت‌ها صرفاً شناسهٔ فایل دیتابیس هستند و محتوای داده یا رمز نیستند.</li>
+</ul>
+
+<h2 id="sec-4">۴) روش و اصول ایمنی</h2>
+<ul>
+  <li>فقط روی کپی‌های موقت در <code>/private/var/folders/qn/g9py29493px436pgh1gg128r0000gn/T/opencode/</code> کار شد؛ فایل‌های اصلی و پوشهٔ <code>./data</code> دست نخوردند.</li>
+  <li>بازرسی اولیه با اتصال <code>readOnly</code> انجام شد.</li>
+  <li>هیچ دادهٔ شخصی/محرمانه‌ای در گزارش نیامده است (فقط شمارش و ساختار).</li>
+  <li>برای تست ورود، یک کاربر آزمایشی مجازی فقط داخل کپی موقت ساخته شد (رمز و هش چاپ نشد).</li>
+  <li>پوشهٔ موقت شاهد فعلاً نگه داشته شده و بعداً قابل حذف است؛ نباید نسخهٔ کپی حاوی کاربر آزمایشی به سرور منتقل شود.</li>
+</ul>
+
+<h2 id="sec-5">۵) محیط اجرا و ابزارها</h2>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>مورد</th><th>مقدار</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>Node.js</td><td><code>v26.13.1</code> (نیاز پروژه: <code>&gt;=22.13</code>)</td></tr>
+      <tr><td>SQLite</td><td>ماژول داخلی <code>node:sqlite</code> (<code>DatabaseSync</code>)</td></tr>
+      <tr><td>سرور تست</td><td>محلی با <code>createApp</code> روی <code>127.0.0.1</code> و پورت موقت</td></tr>
+      <tr><td>تست خودکار</td><td><code>npm test</code></td></tr>
+      <tr><td>تاریخ ممیزی</td><td>2026-12-28 (۱۴۰۵/۱۰/۰۷)</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<h2 id="sec-6">۶) نتایج بازرسی ساختار دیتابیس‌ها</h2>
+
+<h3>پراگماهای مشترک</h3>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>مورد</th><th>pharmacy.db</th><th>finance.db</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><code>integrity_check</code></td><td><span class="badge ok">ok</span></td><td><span class="badge ok">ok</span></td></tr>
+      <tr><td>تعداد سطر <code>foreign_key_check</code></td><td>0</td><td>0</td></tr>
+      <tr><td><code>journal_mode</code></td><td><code>delete</code></td><td><code>delete</code></td></tr>
+      <tr><td><code>user_version</code></td><td>0</td><td>0</td></tr>
+      <tr><td><code>page_size</code></td><td>4096</td><td>4096</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<h3>جدول‌ها</h3>
+<ul>
+  <li><strong>pharmacy</strong> — ۸ جدول داده + <code>app_migrations</code>: <code>users</code>، <code>sessions</code>، <code>docs</code>، <code>fails</code>، <code>files</code>، <code>presence</code>، <code>push_subs</code>، <code>push_sent</code>؛ به‌همراه <code>app_migrations</code>.</li>
+  <li><strong>finance</strong> — ۱۰ جدول داده + <code>app_migrations</code> + <code>sqlite_sequence</code> طبیعی: <code>accounts</code>، <code>checks</code>، <code>daily_sales</code>، <code>monthly_limits</code>، <code>balance_entries</code>، <code>holidays</code>، <code>settings</code>، <code>login_attempts</code>، <code>inventory_chunks</code>، <code>inventory_meta</code>؛ به‌همراه <code>app_migrations</code>.</li>
+</ul>
+<p class="small muted"><code>sqlite_sequence</code> جدول داخلی SQLite است که به‌خاطر ستون‌های <code>AUTOINCREMENT</code> ساخته می‌شود و طبیعی است.</p>
+
+<h3>ایندکس‌ها و اشیای دیگر</h3>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>دیتابیس</th><th>ایندکس‌ها</th><th>تریگر/ویو</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>pharmacy</td><td><code>docs_ts</code>، <code>push_subs_uid</code></td><td>ندارد</td></tr>
+      <tr><td>finance</td><td><code>idx_checks_due</code>، <code>idx_checks_status</code>، <code>idx_login_attempts_at</code></td><td>ندارد</td></tr>
+    </tbody>
+  </table>
+</div>
+<ul>
+  <li>ایندکس‌ها دقیقاً مطابق مهاجرت‌ها هستند.</li>
+  <li><code>d1_migrations</code> وجود ندارد؛ فقط <code>app_migrations</code>.</li>
+</ul>
+
+<h3>مهاجرت‌های ثبت‌شده در <code>app_migrations</code></h3>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>دیتابیس</th><th>نام‌های ثبت‌شده</th><th>فایل‌های <code>db/...</code></th><th>تطابق</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>pharmacy</td>
+        <td><code>0001_init.sql</code>، <code>0002_presence.sql</code>، <code>0003_push.sql</code></td>
+        <td>همان سه فایل</td>
+        <td><span class="badge ok">کامل</span></td>
+      </tr>
+      <tr>
+        <td>finance</td>
+        <td><code>0001_init.sql</code>، <code>0002_login_attempts.sql</code>، <code>0003_inventory.sql</code>، <code>0004_sales_methods.sql</code></td>
+        <td>همان چهار فایل</td>
+        <td><span class="badge ok">کامل</span></td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+<h3>ستون‌های <code>daily_sales</code></h3>
+<p><code>daily_sales</code> از قبل ۵ ستون جدید را دارد: <code>cash</code>، <code>card_reader</code>، <code>card_to_card</code>، <code>other</code>، <code>source NOT NULL DEFAULT 'manual'</code>. هیچ جدول یا ستون مورد انتظاری کم نبود و هیچ ستون اضافه‌ای نبود.</p>
+
+<h2 id="sec-7">۷) اعتبارسنجی داده‌ها (فقط شمارش/آمار)</h2>
+
+<h3>داروخانه (pharmacy)</h3>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>جدول</th><th>تعداد رکورد</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><code>users</code></td><td>5</td></tr>
+      <tr><td><code>sessions</code></td><td>13</td></tr>
+      <tr><td><code>docs</code></td><td>2070</td></tr>
+      <tr><td><code>fails</code></td><td>2</td></tr>
+      <tr><td><code>files</code></td><td>1</td></tr>
+      <tr><td><code>presence</code></td><td>4</td></tr>
+      <tr><td><code>push_subs</code></td><td>3</td></tr>
+      <tr><td><code>push_sent</code></td><td>143</td></tr>
+      <tr><td><code>app_migrations</code></td><td>3</td></tr>
+    </tbody>
+  </table>
+</div>
+<ul>
+  <li><strong>users:</strong> ۵ از ۵ فعال؛ نقش‌ها: <code>admin</code> ۲ و <code>staff</code> ۳؛ شناسه با حرف بزرگ: ۰؛ طول <code>salt</code> همه ۳۲ (هگز معتبر)؛ طول <code>hash</code> همه ۶۴ (هگز معتبر؛ مطابق قالب PBKDF2 فعلی).</li>
+  <li><strong>docs:</strong> JSON خراب ۰؛ <code>del=1</code>: ۴۸ و <code>del=0</code>: ۲۰۲۲؛ توزیع مجموعه‌ها: <code>ex</code> 942، <code>lg</code> 361، <code>sh</code> 342، <code>nt</code> 198، <code>att</code> 92، <code>rp</code> 58، <code>tk</code> 31، <code>inv</code> 12، <code>od</code> 12، <code>tt</code> 9، <code>cfg</code> 6، <code>lv</code> 4، <code>pr</code> 3؛ بازهٔ <code>ts</code> از <code>2026-11-22T05:56:00Z</code> تا <code>2026-12-28T12:49:50Z</code>.</li>
+  <li><strong>sessions:</strong> ۱۳ (همه در زمان ممیزی منقضی‌نشده)؛ <strong>fails:</strong> ۲ (۰ مورد در ۱۵ دقیقهٔ اخیر).</li>
+</ul>
+
+<h3>مالی (finance)</h3>
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>جدول</th><th>تعداد رکورد</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><code>accounts</code></td><td>1</td></tr>
+      <tr><td><code>checks</code></td><td>45</td></tr>
+      <tr><td><code>daily_sales</code></td><td>35</td></tr>
+      <tr><td><code>monthly_limits</code></td><td>13</td></tr>
+      <tr><td><code>balance_entries</code></td><td>5</td></tr>
+      <tr><td><code>holidays</code></td><td>26</td></tr>
+      <tr><td><code>settings</code></td><td>9</td></tr>
+      <tr><td><code>login_attempts</code></td><td>0</td></tr>
+      <tr><td><code>inventory_chunks</code></td><td>4</td></tr>
+      <tr><td><code>inventory_meta</code></td><td>1</td></tr>
+      <tr><td><code>app_migrations</code></td><td>4</td></tr>
+    </tbody>
+  </table>
+</div>
+<ul>
+  <li><strong>daily_sales:</strong> بازهٔ تاریخ 2026-10-24 تا 2026-12-27؛ تاریخ نامعتبر ۰؛ مقدار منفی/صفر ۰؛ <code>source</code>: <code>manual</code> ۹ و <code>report</code> ۲۶؛ NULL در هر یک از ستون‌های تفکیک (<code>cash</code>/<code>card_reader</code>/<code>card_to_card</code>/<code>other</code>) برابر ۹ (دقیقاً همان ردیف‌های دستی).</li>
+  <li><strong>checks:</strong> ۴۵ مورد، همه <code>status=registered</code>؛ <code>amount&lt;=0</code> صفر؛ <code>due_date</code> نامعتبر صفر.</li>
+  <li><strong>monthly_limits:</strong> سال ۱۴۰۵ تا ۱۴۰۶، ماه ۱–۱۲، نامعتبر صفر.</li>
+  <li><strong>balance_entries:</strong> ۵؛ بازهٔ <code>balance_date</code> از 2026-11-20 تا 2026-11-28.</li>
+  <li><strong>holidays:</strong> ۲۶؛ <code>kind</code> همه <code>official</code>؛ <code>source</code> همه <code>api</code>؛ تاریخ نامعتبر صفر.</li>
+  <li><strong>settings:</strong> ۹ کلید (<code>average_window</code>، <code>cheque_cutoff_hour</code>، <code>deposit_delay_days</code>، <code>deposit_ratio</code>، <code>holiday_sales_factor</code>، <code>horizon_days</code>، <code>overstock_factor</code>، <code>safety_margin</code>، <code>weekly_off_days</code>)؛ مقدار غیرJSON معتبر صفر.</li>
+</ul>
+
+<h2 id="sec-8">۸) تست مهاجرت روی کپی</h2>
+<ul>
+  <li><code>openAll(tempDataDir)</code> بدون خطا اجرا شد.</li>
+  <li>۰ مهاجرت اجرا شد (هر دو دیتابیس از قبل آخرین نسخه بودند).</li>
+  <li>تعداد و هش محتوای همهٔ جدول‌ها قبل/بعد یکسان بود؛ <code>daily_sales</code> 35 ← 35.</li>
+</ul>
+
+<h2 id="sec-9">۹) تست هوک راه‌اندازی (<code>runStartup</code>)</h2>
+<ul>
+  <li>بدون خطا و بدون خروجی اجرا شد؛ همهٔ دلتاها صفر بودند.</li>
+  <li>تغییر نام مدیر مطابق ۰ ردیف بود؛ <code>daily_sales</code> 35 ← 35 (۰ افزوده) و ۰ ردیف موجود تغییر کرد.</li>
+  <li>علت: هر ۲۸ روز معتبر گزارش <code>rp</code> که در <code>daily_sales</code> نیستند/باید باشند، از قبل در <code>daily_sales</code> موجود بودند (۵۸ سند <code>rp</code>، ۰ حذف‌شده، ۰ تاریخ آینده).</li>
+</ul>
+
+<h2 id="sec-10">۱۰) تست دود HTTP روی کپی</h2>
+<div class="table-wrap wide">
+  <table>
+    <thead>
+      <tr><th>آزمون</th><th>درخواست</th><th>نتیجه</th><th>جزئیات</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>سلامت سرویس</td><td><code>GET /healthz</code></td><td><span class="badge ok">200</span></td><td>بدنه: <code>ok</code></td></tr>
+      <tr><td>صفحهٔ اصلی</td><td><code>GET /</code></td><td><span class="badge ok">200</span></td><td><code>text/html; charset=utf-8</code></td></tr>
+      <tr><td>آماده‌سازی تست ورود</td><td>افزودن کاربر <code>admin</code> آزمایشی فقط در کپی</td><td><span class="badge info">فقط کپی</span></td><td><code>users</code> 5 ← 6</td></tr>
+      <tr><td>ورود</td><td><code>POST /api/login</code> (با <code>x-req: 1</code>)</td><td><span class="badge ok">200</span></td><td><code>set-cookie</code> موجود (<code>HttpOnly; SameSite=Strict; Path=/; Max-Age=…</code>)؛ نقش <code>admin</code></td></tr>
+      <tr><td>هویت</td><td><code>GET /api/me</code> با کوکی</td><td><span class="badge ok">200</span></td><td>نقش <code>admin</code></td></tr>
+      <tr><td>همگام‌سازی</td><td><code>GET /api/sync?since=0</code> با کوکی</td><td><span class="badge ok">200</span></td><td>۵۰۰ سند برگشتی، <code>more: true</code>، فیلد <code>online</code> موجود</td></tr>
+      <tr><td>داشبورد مالی</td><td><code>POST /api/fin/dashboard</code></td><td><span class="badge ok">200</span></td><td><code>ok: true</code></td></tr>
+      <tr><td>تنظیمات مالی</td><td><code>POST /api/fin/settings.get</code></td><td><span class="badge ok">200</span></td><td><code>ok: true</code></td></tr>
+      <tr><td>گزارش فروش بازه</td><td><code>POST /api/fin/sales.range</code> (بازهٔ 2026-11-29 تا 2026-12-28)</td><td><span class="badge ok">200</span></td><td><code>ok: true</code>، ۲۴ روز، <code>unclassified: 3</code></td></tr>
+      <tr><td>اطلاعات انبار</td><td><code>POST /api/fininfo</code> با بدنهٔ <code>{"keys":[]}</code></td><td><span class="badge ok">200</span></td><td><code>ok: true</code>، <code>meta</code> موجود</td></tr>
+      <tr><td>منفی: مالی بدون کوکی</td><td><code>POST /api/fin/dashboard</code> بدون کوکی</td><td><span class="badge warn">401</span></td><td><code>unauthenticated</code></td></tr>
+      <tr><td>منفی: هویت بدون کوکی</td><td><code>GET /api/me</code> بدون کوکی</td><td><span class="badge warn">401</span></td><td>بدون احراز هویت رد شد</td></tr>
+    </tbody>
+  </table>
+</div>
+<p class="small muted">هیچ محتوای پاسخی چاپ نشد؛ فقط وضعیت/شمارش. سرور روی <code>127.0.0.1</code> با پورت موقت اجرا شده بود.</p>
+
+<h2 id="sec-11">۱۱) تست خودکار</h2>
+<div class="kpis">
+  <div class="kpi"><span class="k">exit code</span><span class="v">0</span></div>
+  <div class="kpi"><span class="k">تست‌ها</span><span class="v">186</span></div>
+  <div class="kpi"><span class="k">پاس</span><span class="v">183</span></div>
+  <div class="kpi"><span class="k">خطا</span><span class="v">0</span></div>
+  <div class="kpi"><span class="k">skip</span><span class="v">3</span></div>
+  <div class="kpi"><span class="k">زمان</span><span class="v">~7.6s</span></div>
+</div>
+<ul>
+  <li>دستور: <code>npm test</code> از ریشهٔ مخزن؛ exit 0.</li>
+  <li>تست‌ها ۱۸۶، پاس ۱۸۳، خطا ۰، skip ۳ (skipهای شرطی از قبل موجود: فایل نمونهٔ اکسل واقعی و فایل‌های فونت؛ مرتبط با دیتابیس نیست).</li>
+  <li>Node <code>v26.13.1</code>.</li>
+</ul>
+
+<h2 id="sec-12">۱۲) ریسک‌ها و نکات باقی‌مانده (صادقانه)</h2>
+<ul>
+  <li><strong>حالت ژورنال و پشتیبان‌گیری:</strong> <code>journal_mode</code> فایل‌های اصلی <code>delete</code> است؛ اولین نوشتن با <code>openAll</code> آن را به <code>WAL</code> تغییر می‌دهد و فایل‌های <code>-wal</code>/<code>-shm</code> می‌سازد. پشتیبان‌گیری از دیتابیس در حال اجرا باید شامل این فایل‌ها باشد یا با <code>tools/backup.mjs</code> (<code>VACUUM INTO</code>) انجام شود. اسنپ‌شات فعلی خودکفا بود (WAL همراه نداشت).</li>
+  <li><strong>چک‌ها و ردیف‌های دستی:</strong> هر ۴۵ چک در <code>status=registered</code> هستند و ۹ ردیف <code>daily_sales</code> دستی دارای ستون‌های تفکیک NULL هستند (که <code>sales.range</code> آن‌ها را <code>unclassified</code> حساب می‌کند). هر مصرف‌کنندهٔ آینده باید NULL را صفر در نظر بگیرد.</li>
+  <li><strong>اولویت ردیف دستی:</strong> ۲ تاریخ <code>daily_sales</code> دستی هم گزارش <code>rp</code> دارند؛ ردیف دستی اولویت دارد (backfill روزهای موجود را رد می‌کند). رفتار مورد انتظار است اما خوب است بدانید.</li>
+  <li><strong>vapid.json:</strong> <code>createApp</code> هنگام نبود <code>vapid.json</code> آن را (با مجوز <code>0600</code>) در <code>dataDir</code> می‌سازد؛ در این ممیزی فقط در پوشهٔ موقت ساخته شد؛ در سرور production فایل <code>vapid.json</code> را حفظ/پشتیبان‌گیری کنید (تغییر آن باعث لغو اشتراک Push همه می‌شود).</li>
+  <li><strong>ورود واقعی و فرانت‌اند:</strong> ورود با رمز واقعی کاربران تست نشد (عمداً؛ فقط قالب <code>salt</code>/<code>hash</code> بررسی شد و ورود با کاربر آزمایشی مجازی در کپی موفق بود). رندر واقعی مرورگر/فرانت‌اند تست نشد (تست‌های واحد پوشش دارند).</li>
+  <li><strong>پوشهٔ موقت:</strong> پوشهٔ موقت حاوی کپی‌ها و کاربر آزمایشی است و باید حذف شود؛ هرگز آن کپی را به سرور نبرید.</li>
+  <li>داده‌ای از production تغییر نکرد.</li>
+</ul>
+
+<h2 id="sec-13">۱۳) چک‌لیست عملی اودیت نسخهٔ روی سرور</h2>
+<p>این بخش دستورالعمل اجرای دستی روی سرور است و در این ممیزی هیچ‌کدام از دستورها روی سرور production اجرا نشده است. مسیرها و نام‌ها مطابق <code>deploy/</code> پروژه هستند.</p>
+
+<div class="table-wrap">
+  <table>
+    <thead>
+      <tr><th>مورد</th><th>مقدار</th><th>توضیح</th></tr>
+    </thead>
+    <tbody>
+      <tr><td><code>APP_DIR</code></td><td><code>/opt/pharmacy-merged</code></td><td>مسیر برنامه</td></tr>
+      <tr><td><code>DATA_DIR</code></td><td><code>/var/lib/pharmacy-merged</code></td><td>مسیر داده‌ها؛ <code>pharmacy.db</code>، <code>finance.db</code>، <code>vapid.json</code>، <code>backups/</code></td></tr>
+      <tr><td>سرویس systemd</td><td><code>pharmacy</code></td><td><code>User=pharmacy</code>، <code>WorkingDirectory=/opt/pharmacy-merged</code>، <code>EnvironmentFile=/etc/pharmacy-merged.env</code></td></tr>
+      <tr><td>فایل env</td><td><code>/etc/pharmacy-merged.env</code></td><td>شامل <code>DATA_DIR</code>، <code>PORT</code>، <code>HOST</code>، <code>TRUST_PROXY</code></td></tr>
+      <tr><td>کاربر سرویس</td><td><code>pharmacy</code></td><td>مالک پوشهٔ داده</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<div class="legend">
+  <span><span class="badge readonly">فقط‌خواندنی</span> بدون تغییر داده</span>
+  <span><span class="badge backup">پشتیبان‌گیری</span> بدون توقف سرویس</span>
+  <span><span class="badge restart">نوشتن/ری‌استارت</span> فقط در زمان به‌روزرسانی</span>
+</div>
+
+<div class="step">
+  <div class="step-head">
+    <h3>الف) پیش از هر تغییر</h3>
+    <span class="badge readonly">فقط‌خواندنی</span>
+  </div>
+  <p class="cmd-label">نسخهٔ Node (باید <code>&gt;= v22.13</code> باشد):</p>
+  <pre>node -v</pre>
+  <p class="cmd-label">وضعیت سرویس:</p>
+  <pre>systemctl is-active pharmacy &amp;&amp; systemctl status pharmacy --no-pager</pre>
+  <p class="cmd-label">۵۰ خط آخر لاگ سرویس:</p>
+  <pre>sudo journalctl -u pharmacy -n 50 --no-pager</pre>
+  <p class="small">هشدار: خروجی لاگ را عمومی منتشر نکنید؛ ممکن است شامل اطلاعات عملیاتی باشد.</p>
+  <p class="cmd-label">فایل env برای بررسی پیکربندی:</p>
+  <pre>sudo cat /etc/pharmacy-merged.env</pre>
+  <p class="small">هشدار: فلاگ‌های محیطی/تنظیمات را عمومی منتشر نکنید. اگر فقط نام کلیدها را می‌خواهید:</p>
+  <pre>sudo cut -d= -f1 /etc/pharmacy-merged.env</pre>
+  <p class="cmd-label">فایل‌های برنامه و مهاجرت‌ها:</p>
+  <pre>ls -la /opt/pharmacy-merged
+ls -la /opt/pharmacy-merged/db/pharmacy /opt/pharmacy-merged/db/finance</pre>
+  <p class="cmd-label">فایل‌های داده:</p>
+  <pre>ls -la /var/lib/pharmacy-merged</pre>
+  <p class="small">انتظار: وجود <code>pharmacy.db</code>، <code>finance.db</code> و احتمالاً <code>-wal</code>/<code>-shm</code> در حال اجرا، <code>vapid.json</code> و پوشهٔ <code>backups</code>. روی سرور نام فایل‌ها <code>pharmacy.db</code> و <code>finance.db</code> است، نه <code>newpharmacy.db</code>/<code>newfinance.db</code>.</p>
+</div>
+
+<div class="step">
+  <div class="step-head">
+    <h3>ب) پشتیبان‌گیری امن (بدون توقف سرویس)</h3>
+    <span class="badge backup">پشتیبان‌گیری</span>
+  </div>
+  <p class="cmd-label">پشتیبان‌گیری سازگار با <code>VACUUM INTO</code>:</p>
+  <pre>cd /opt/pharmacy-merged &amp;&amp; sudo runuser -u pharmacy -- env DATA_DIR=/var/lib/pharmacy-merged node tools/backup.mjs</pre>
+  <p class="small"><code>tools/backup.mjs</code> نسخه‌های <code>pharmacy-&lt;timestamp&gt;.db</code> و <code>finance-&lt;timestamp&gt;.db</code> را در <code>/var/lib/pharmacy-merged/backups/</code> می‌سازد؛ سرویس متوقف نمی‌شود.</p>
+  <p class="cmd-label">بررسی پوشهٔ پشتیبان‌ها:</p>
+  <pre>ls -la /var/lib/pharmacy-merged/backups</pre>
+  <p class="cmd-label">کپی خصوصی <code>vapid.json</code> فقط در صورت وجود:</p>
+  <pre>if sudo test -f /var/lib/pharmacy-merged/vapid.json; then sudo install -m 600 /var/lib/pharmacy-merged/vapid.json "/root/vapid-backup-$(date +%F).json"; fi</pre>
+  <p class="small">هشدار: <code>vapid.json</code> حاوی کلید خصوصی است؛ آن را با مجوز <code>600</code> و خصوصی نگه دارید و محتوایش را چاپ/منتشر نکنید. تغییر یا حذف آن اشتراک‌های Push را بی‌اعتبار می‌کند.</p>
+</div>
+
+<div class="step">
+  <div class="step-head">
+    <h3>ج) بازرسی فقط‌خواندنی دیتابیس روی سرور</h3>
+    <span class="badge readonly">فقط‌خواندنی</span>
+  </div>
+  <p>این اسکریپت کوتاه با <code>DatabaseSync(path, { readOnly: true })</code> هر دو فایل را باز می‌کند و فقط <code>integrity_check</code>، تعداد سطرهای <code>foreign_key_check</code>، <code>journal_mode</code>، نام <code>app_migrations</code>، فهرست جدول‌ها و تعداد رکورد هر جدول، و جدول‌های مورد انتظار/موجود را چاپ می‌کند. هیچ مقدار داده‌ای (نام، شناسه، هش، محتوا) چاپ نمی‌شود. مسیر از <code>DATA_DIR</code> خوانده می‌شود. فایل موقت را خارج از <code>/opt</code> بسازید:</p>
+  <pre class="long">cat &gt; /tmp/db-audit-readonly.mjs &lt;&lt;'EOF'
+import { DatabaseSync } from 'node:sqlite';
+import { join } from 'node:path';
+
+const dataDir = process.env.DATA_DIR || '/var/lib/pharmacy-merged';
+const EXPECTED = {
+  pharmacy: ['users', 'sessions', 'docs', 'fails', 'files', 'presence', 'push_subs', 'push_sent', 'app_migrations'],
+  finance: ['accounts', 'checks', 'daily_sales', 'monthly_limits', 'balance_entries', 'holidays', 'settings', 'login_attempts', 'inventory_chunks', 'inventory_meta', 'app_migrations'],
+};
+const qi = (s) =&gt; '"' + String(s).replace(/"/g, '""') + '"';
+
+for (const name of ['pharmacy', 'finance']) {
+  const file = join(dataDir, name + '.db');
+  console.log('\n=== ' + name + '.db ===');
+  const db = new DatabaseSync(file, { readOnly: true });
+  try {
+    const ic = db.prepare('PRAGMA integrity_check').all().map((r) =&gt; r.integrity_check).join(', ');
+    const fk = db.prepare('PRAGMA foreign_key_check').all().length;
+    const jm = db.prepare('PRAGMA journal_mode').get().journal_mode;
+    const tables = db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name").all().map((r) =&gt; r.name);
+    console.log('integrity_check:', ic);
+    console.log('foreign_key_check rows:', fk);
+    console.log('journal_mode:', jm);
+    console.log('tables (' + tables.length + '): ' + tables.join(', '));
+    for (const t of tables) console.log('  ' + t + ': ' + db.prepare('SELECT COUNT(*) AS n FROM ' + qi(t)).get().n);
+    const hasMig = tables.includes('app_migrations');
+    const mig = hasMig ? db.prepare('SELECT name FROM app_migrations ORDER BY name').all().map((r) =&gt; r.name) : [];
+    console.log('app_migrations (' + mig.length + '): ' + mig.join(', '));
+    console.log('expected tables: ' + EXPECTED[name].join(', '));
+    const missing = EXPECTED[name].filter((t) =&gt; !tables.includes(t));
+    const extra = tables.filter((t) =&gt; !EXPECTED[name].includes(t));
+    console.log('missing expected tables:', missing.length ? missing.join(', ') : '(none)');
+    console.log('extra tables:', extra.length ? extra.join(', ') : '(none)');
+  } finally {
+    db.close();
+  }
+}
+EOF</pre>
+  <p class="cmd-label">اجرا با کاربر سرویس (مالک فایل‌های داده؛ اتصال فقط‌خواندنی):</p>
+  <pre>cd /opt/pharmacy-merged &amp;&amp; sudo runuser -u pharmacy -- env DATA_DIR=/var/lib/pharmacy-merged node /tmp/db-audit-readonly.mjs</pre>
+  <p class="small">انتظار: <code>integrity_check: ok</code>، <code>foreign_key_check rows: 0</code>، <code>app_migrations</code> برابر فهرست بخش ۶، <code>missing expected tables: (none)</code> و <code>extra tables: (none)</code>. در حالت اجرای سرویس، <code>journal_mode</code> معمولاً <code>wal</code> است؛ در اسنپ‌شات بدون WAL ممکن است <code>delete</code> باشد. فایل موقت <code>/tmp/db-audit-readonly.mjs</code> را بعد از استفاده می‌توانید حذف کنید.</p>
+</div>
+
+<div class="step">
+  <div class="step-head">
+    <h3>د) تطبیق مهاجرت‌ها</h3>
+    <span class="badge readonly">فقط‌خواندنی</span>
+  </div>
+  <p class="cmd-label">فایل‌های مهاجرت deployed:</p>
+  <pre>ls /opt/pharmacy-merged/db/pharmacy /opt/pharmacy-merged/db/finance</pre>
+  <p>نام فایل‌های داخل این دو پوشه باید دقیقاً با خروجی <code>app_migrations</code> در مرحلهٔ ج مطابق باشد:</p>
+  <ul>
+    <li><strong>pharmacy:</strong> <code>0001_init.sql</code>، <code>0002_presence.sql</code>، <code>0003_push.sql</code></li>
+    <li><strong>finance:</strong> <code>0001_init.sql</code>، <code>0002_login_attempts.sql</code>، <code>0003_inventory.sql</code>، <code>0004_sales_methods.sql</code></li>
+  </ul>
+  <p class="small">اگر فایل مهاجرت جدیدی در پوشه باشد که در <code>app_migrations</code> نیست، اجرای بعدی <code>openAll</code> آن را اعمال می‌کند؛ تا تأیید و پشتیبان‌گیری، سرویس را ری‌استارت نکنید. اگر نامی در <code>app_migrations</code> باشد که فایلش نیست، نسخهٔ برنامه/دیتابیس ناهماهنگ است و باید بررسی شود.</p>
+</div>
+
+<div class="step">
+  <div class="step-head">
+    <h3>ه) سلامت برنامه پس از استقرار/به‌روزرسانی</h3>
+    <span class="badge readonly">فقط‌خواندنی</span>
+    <span class="badge restart">ری‌استارت فقط در به‌روزرسانی</span>
+  </div>
+  <p class="cmd-label">خواندن پورت از env و بررسی <code>/healthz</code>:</p>
+  <pre>PORT=$(sudo grep -E '^PORT=' /etc/pharmacy-merged.env | tail -n 1 | cut -d= -f2- | tr -d '[:space:]')
+echo "PORT=${PORT:-80}"
+curl -fsS "http://127.0.0.1:${PORT:-80}/healthz"; echo</pre>
+  <p class="small"><code>${PORT:-80}</code> یعنی اگر متغیر <code>PORT</code> خالی/تنظیم‌نشده باشد، مقدار پیش‌فرض <code>80</code> استفاده شود. در <code>deploy/install.sh</code> پیش‌فرض <code>PORT=80</code> است و نمونهٔ env مقدار <code>3000</code> دارد؛ پشت Caddy ممکن است <code>80</code> یا <code>3000</code> باشد. اگر <code>HOST</code> در env چیزی جز <code>127.0.0.1</code> باشد، آدرس را متناسب اصلاح کنید. خروجی موفق: <code>ok</code>.</p>
+  <p class="cmd-label">ری‌استارت فقط در زمان به‌روزرسانی، سپس بررسی وضعیت و لاگ:</p>
+  <pre>sudo systemctl restart pharmacy
+systemctl is-active pharmacy
+sudo journalctl -u pharmacy -n 50 --no-pager</pre>
+  <p class="small">انتظار: <code>active</code> و نبود خطا در لاگ. خروجی لاگ را عمومی منتشر نکنید.</p>
+  <p class="cmd-label">تست عملکردی دستی:</p>
+  <p>ورود آزمایشی در مرورگر (کاربر مدیر)، بررسی تب «مالی» و همگام‌سازی؛ سپس بازرسی مرحلهٔ ج را دوباره اجرا و تعداد رکوردها را قبل/بعد مقایسه کنید. توجه: ورود و استفادهٔ واقعی ممکن است رکورد <code>sessions</code> یا <code>docs</code> اضافه کند؛ تغییرات را با همین انتظار تفسیر کنید.</p>
+  <p class="cmd-label">تست خودکار روی سرور (در صورت امکان/تأیید):</p>
+  <pre>cd /opt/pharmacy-merged &amp;&amp; npm test</pre>
+  <p class="small">تست‌ها از دیتابیس موقت خود استفاده می‌کنند و به <code>DATA_DIR</code> سرور دست نمی‌زنند؛ با این حال روی سرور production فقط با هماهنگی و در ساعات کم‌بار اجرا شود. قبل از آن <code>node -v</code> را بررسی کنید.</p>
+</div>
+
+<div class="step">
+  <div class="step-head">
+    <h3>و) یادآوری‌های ایمنی</h3>
+    <span class="badge warn">مهم</span>
+  </div>
+  <ul>
+    <li>هرگز فایل‌های <code>-wal</code>/<code>-shm</code> را در حال اجرای سرویس پاک/کپی‌ناقص نکنید؛ برای پشتیبان‌گیری از <code>tools/backup.mjs</code> (<code>VACUUM INTO</code>) استفاده کنید.</li>
+    <li>فایل <code>vapid.json</code> را حفظ و پشتیبان‌گیری کنید؛ تغییر یا حذف آن اشتراک‌های Push را بی‌اعتبار می‌کند.</li>
+    <li>مستندات را با دادهٔ واقعی، رمز، هش کاربران یا محتوای env منتشر نکنید.</li>
+    <li>هیچ‌کدام از دستورهای این چک‌لیست در این ممیزی روی سرور اجرا نشدند؛ همهٔ بررسی‌ها روی کپی‌های موقت انجام شد.</li>
+  </ul>
+</div>
+
+<div class="footer">
+  این گزارش فقط شامل شمارش، نام ساختار و اثرانگشت فایل دیتابیس است؛ هیچ دادهٔ شخصی، نام کاربر، شناسه، هش/نمک رمز، ذی‌نفع چک، محتوای سند، مقدار تنظیمات یا کلید محرمانه‌ای در آن نیست.
+</div>
+
+</main>
+</body>
+</html>

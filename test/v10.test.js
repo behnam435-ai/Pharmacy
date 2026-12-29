@@ -107,3 +107,93 @@ test('مسئول شیفت امحا شدن قلم هر ناحیه را تأیید
     assert.equal(r.ok.length, 0);                                       // مسئول انبار نمی‌نویسد
   } finally { await close(); }
 });
+
+test('مسئول شیفت: فقط ایجاد وظیفه‌ی یک‌بار برای دیگری، بدون برچسب سازنده؛ خواندن همه‌ی وظایف؛ مدیریت فقط مدیر', async () => {
+  const { raw, call, login, close } = await boot();
+  try {
+    const hadi = await login('hadi'), nav = await login('navid'), lila = await login('lila'), adm = await login('admin');
+    const base = { t: 'بررسی قفسه', msg: 'شرح', to: 'navid', d: TODAY, rep: 'once', st: 'open' };
+    const push = async (cookie, docs) => (await (await call('/api/push', { cookie, body: { docs } })).json());
+    const sync = async (cookie) => (await (await call('/api/sync?since=0', { cookie, method: 'GET' })).json()).docs;
+    // ایجاد وظیفه‌ی یک‌بار برای کاربر دیگر: پذیرفته، بدون هیچ فیلد سازنده، مالک = کاربر مقصد
+    let r = await push(hadi, [{ c: 'tk', id: 'hd1', d: base }]);
+    assert.equal(r.ok.length, 1);
+    const row = raw.prepare("SELECT owner,d,del FROM docs WHERE c='tk' AND id='hd1'").get();
+    assert.equal(row.owner, 'navid'); assert.equal(row.del, 0);
+    const stored = JSON.parse(row.d);
+    assert.deepEqual(Object.keys(stored).sort(), ['d', 'msg', 'rep', 'st', 't', 'to']);
+    assert.equal(stored.rep, 'once'); assert.equal(stored.st, 'open');
+    assert.equal(stored.by, undefined); assert.equal(stored.creator, undefined);
+    assert.ok((await sync(nav)).some((x) => x.c === 'tk' && x.id === 'hd1'));   // مقصد آن را می‌بیند
+    // وظیفه‌ی مدیر برای کاربر دیگر (مدیر دست‌نخورده است)
+    r = await push(adm, [{ c: 'tk', id: 'adm1', d: { t: 'وظیفه مدیر', msg: '', to: 'sama', d: TODAY, rep: 'once', st: 'open', by: 'admin' } }]);
+    assert.equal(r.ok.length, 1);
+    // مسئول شیفت همه‌ی وظایف را می‌خواند؛ پرسنل عادی فقط وظایف خودش را
+    const hdDocs = await sync(hadi);
+    assert.ok(hdDocs.some((x) => x.c === 'tk' && x.id === 'hd1'));
+    assert.ok(hdDocs.some((x) => x.c === 'tk' && x.id === 'adm1'));
+    assert.ok(!(await sync(nav)).some((x) => x.c === 'tk' && x.id === 'adm1'));
+    assert.ok(!(await sync(lila)).some((x) => x.c === 'tk' && (x.id === 'hd1' || x.id === 'adm1')));
+    // مقصد باید کاربر فعال موجود باشد و طول شناسه محدود است (فقط شاخه‌ی ایجاد مسئول شیفت)
+    raw.prepare("UPDATE users SET active=0 WHERE id='omid'").run();
+    for (const [id, to] of [
+      ['bad-to-unknown', 'ghost'],
+      ['bad-to-inactive', 'omid'],
+      ['bad-to-long', 'a'.repeat(65)],
+    ]) {
+      r = await push(hadi, [{ c: 'tk', id, d: { ...base, to } }]);
+      assert.equal(r.ok.length, 0, id);
+    }
+    assert.equal(raw.prepare("SELECT COUNT(*) AS n FROM docs WHERE c='tk' AND id LIKE 'bad-to-%'").get().n, 0);
+    raw.prepare("UPDATE users SET active=1 WHERE id='omid'").run();
+    // شکل‌های غیرمجاز: تکرار غیریک‌بار، انجام‌شده، tpl، کلید اضافه، تاریخ/عنوان نامعتبر
+    for (const rep of ['daily', 'weekly', 'monthly']) {
+      r = await push(hadi, [{ c: 'tk', id: 'bad-' + rep, d: { ...base, rep } }]);
+      assert.equal(r.ok.length, 0, 'rep=' + rep);
+    }
+    for (const [id, d] of [
+      ['bad-st', { ...base, st: 'done' }],
+      ['bad-tpl', { ...base, tpl: 'x' }],
+      ['bad-by', { ...base, by: 'hadi' }],
+      ['bad-creator', { ...base, creator: 'hadi' }],
+      ['bad-date', { ...base, d: '2026-13-01' }],
+      ['bad-title', { ...base, t: '   ' }],
+    ]) {
+      r = await push(hadi, [{ c: 'tk', id, d }]);
+      assert.equal(r.ok.length, 0, id);
+    }
+    // تغییر/انجام‌شدن/حذف وظیفه‌ی دیگران و استفاده‌ی دوباره از شناسه‌ی موجود
+    r = await push(hadi, [{ c: 'tk', id: 'hd1', d: { ...base, t: 'دوباره' } }]);
+    assert.equal(r.ok.length, 0);
+    r = await push(hadi, [{ c: 'tk', id: 'hd1', d: { ...base, st: 'done' } }]);
+    assert.equal(r.ok.length, 0);
+    r = await push(hadi, [{ c: 'tk', id: 'adm1', d: { t: 'وظیفه مدیر', msg: '', to: 'sama', d: TODAY, rep: 'once', st: 'open', by: 'admin' } }]);
+    assert.equal(r.ok.length, 0);
+    r = await push(hadi, [{ c: 'tk', id: 'adm1', d: { to: 'sama', t: 'x', msg: '', d: TODAY, rep: 'once', st: 'done' } }]);
+    assert.equal(r.ok.length, 0);
+    r = await push(hadi, [{ c: 'tk', id: 'adm1', d: {}, del: 1 }]);
+    assert.equal(r.ok.length, 0);
+    // شناسه‌ی حذف‌شده (soft delete) هم قابل استفاده‌ی دوباره نیست
+    r = await push(adm, [{ c: 'tk', id: 'gone', d: { t: 'حذف‌شده', to: 'sama', d: TODAY, rep: 'once', st: 'open' } }]);
+    assert.equal(r.ok.length, 1);
+    r = await push(adm, [{ c: 'tk', id: 'gone', d: {}, del: 1 }]);
+    assert.equal(r.ok.length, 1);
+    r = await push(hadi, [{ c: 'tk', id: 'gone', d: base }]);
+    assert.equal(r.ok.length, 0);
+    // پرسنل عادی یا مسئول شیفت هم نمی‌تواند شناسه‌ی وظیفه‌ی حذف‌شده‌ی دیگری را با مقصد خودش تصاحب/احیا کند
+    r = await push(lila, [{ c: 'tk', id: 'gone', d: { t: 'تصاحب', msg: '', to: 'lila', d: TODAY, rep: 'daily', st: 'open' } }]);
+    assert.equal(r.ok.length, 0);
+    r = await push(hadi, [{ c: 'tk', id: 'gone', d: { t: 'تصاحب', msg: '', to: 'hadi', d: TODAY, rep: 'daily', st: 'open' } }]);
+    assert.equal(r.ok.length, 0);
+    const goneRow = raw.prepare("SELECT owner,del FROM docs WHERE c='tk' AND id='gone'").get();
+    assert.equal(goneRow.owner, 'sama'); assert.equal(goneRow.del, 1);
+    // نوشتن الگوی هفتگی (tt) ممنوع
+    r = await push(hadi, [{ c: 'tt', id: 'tt1', d: { t: 'هفتگی', msg: '', to: 'navid', start: TODAY, rep: 'weekly', act: 1 } }]);
+    assert.equal(r.ok.length, 0);
+    // پرسنل عادی برای دیگری نمی‌نویسد؛ وظیفه‌ی شخصی همچنان مجاز است
+    r = await push(nav, [{ c: 'tk', id: 'nav-other', d: { ...base, to: 'sama' } }]);
+    assert.equal(r.ok.length, 0);
+    r = await push(lila, [{ c: 'tk', id: 'self1', d: { t: 'خود', msg: '', to: 'lila', d: TODAY, rep: 'daily', st: 'open' } }]);
+    assert.equal(r.ok.length, 1);
+  } finally { await close(); }
+});

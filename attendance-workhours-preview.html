@@ -1,0 +1,877 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>پیش‌نمایش ساعات کاری — داروخانه من</title>
+<style>
+/* ===== tokens (همان توکن‌های public/app.css) ===== */
+:root{--bg:#F6FAF4;--cd:#fff;--tx:#1D2E22;--pr:#2B7A57;--ac:#2B7A57;--sf:#E3F1E8;--bd:#DBE8DD;--mu:#5D7266;--wn:#C13B27;--wt:#fff;--bt:#2B7A57;--bx:#fff;--r:22px;
+  --co:#E5533D;--cot:#B93A26;--bl:#1F8FB8;--blt:#176E8E;--am:#B7791F;--amt:#8A5A12;--pl:#8B4FD0;--plt:#6C38A8;--te:#0E8F86;--tet:#0A6D66;
+  --pvbg:#E8F0EA;--pvb:#1F5D43;--pvt:#2B7A57}
+@media(prefers-color-scheme:dark){:root{--bg:#101813;--cd:#18241C;--tx:#E8F1EA;--pr:#7BD6A6;--ac:#7BD6A6;--sf:#1F3328;--bd:#2B4034;--mu:#9DB5A5;--wn:#FF8A73;--wt:#2A0A04;--bt:#2B7A57;--bx:#fff;
+  --co:#FF8A73;--cot:#FF8A73;--bl:#5CC4E8;--blt:#5CC4E8;--am:#E8B25A;--amt:#E8B25A;--pl:#B98CF0;--plt:#B98CF0;--te:#4FD1C5;--tet:#4FD1C5;
+  --pvbg:#0B120E;--pvb:#123326;--pvt:#16362A}}
+*{box-sizing:border-box}
+html,body{overflow-x:hidden;max-width:100%}
+body{margin:0;background:var(--pvbg);color:var(--tx);font:14px/1.75 'IRANYekan','IBM Plex Sans Arabic',Tahoma,"Segoe UI",Roboto,"Noto Sans Arabic",sans-serif}
+#app{max-width:520px;margin:auto;padding:10px 14px 28px}
+svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.c{background:var(--cd);border:1px solid var(--bd);border-radius:var(--r);padding:12px 14px;margin:10px 0}
+h2{font-size:17px;margin:10px 2px 6px;color:var(--tx);font-weight:800}
+b.t{display:flex;align-items:center;gap:8px;font-size:14px;margin-bottom:6px}
+.ico{width:30px;height:30px;border-radius:12px;display:grid;place-items:center;background:color-mix(in srgb,var(--c,var(--pr)) 15%,var(--cd));color:var(--c,var(--pr));flex:none}
+button{font:inherit;font-weight:600;border:0;border-radius:16px;padding:8px 15px;background:var(--bt);color:var(--bx);cursor:pointer}
+button:disabled{opacity:.45}
+button.s{background:var(--sf);color:var(--pr)}
+button.w{background:var(--wn);color:var(--wt)}
+input,select,textarea{font:inherit;width:100%;padding:9px 12px;border:1.5px solid var(--bd);border-radius:14px;background:var(--bg);color:var(--tx);box-sizing:border-box;margin:3px 0}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--ac);outline-offset:1px}
+label{display:block}
+.r{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.r>label{flex:1}
+.sp{justify-content:space-between}
+.r2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.r2>*{min-width:0}
+.b{display:inline-block;padding:0 10px;border-radius:99px;background:var(--sf);color:var(--pr);font-size:12px;font-weight:600}
+.b.w{background:var(--wn);color:var(--wt)}
+small{color:var(--mu)}
+hr{border:0;border-top:1px solid var(--bd);margin:10px 0}
+input[type=time]{-webkit-appearance:none;appearance:none;display:block;width:100%;min-width:0;max-width:100%;box-sizing:border-box;min-height:42px;text-align:center}
+input[type=checkbox]{width:auto;accent-color:var(--pr)}
+
+/* ===== هدر اپ ===== */
+.hd{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:2px 0 4px}
+.hd .who{display:flex;align-items:center;gap:6px;flex:none;min-width:0}
+.hd .who b{display:block;font-size:13px;line-height:1.5;white-space:nowrap}
+.hd .who small{font-size:11px;line-height:1.3;display:block;white-space:nowrap}
+.av{width:38px;height:38px;border-radius:50%;background:var(--sf);color:var(--pr);display:grid;place-items:center;flex:none;border:0;cursor:pointer}
+.ht{font-size:14px;font-weight:800;flex:1;min-width:0;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ib{position:relative;background:var(--cd);border:1px solid var(--bd);color:var(--pr);padding:8px;border-radius:50%;line-height:0}
+.hd>.r{flex:none;flex-wrap:nowrap;gap:6px}
+.hd .s{padding:6px 11px;font-size:12px;white-space:nowrap}
+.sm{padding:3px 10px;font-size:12px;border-radius:12px}
+.sm svg,.bk svg{width:15px;height:15px;vertical-align:-3px}
+.bk{margin:6px 0 0}
+
+/* ===== کارت آمار، ردیف‌ها، چیپ وضعیت ===== */
+.stat2{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:8px 0}
+.stat2.one{grid-template-columns:1fr}
+.sc{display:flex;align-items:center;gap:8px;text-align:right;padding:10px;border-radius:var(--r);background:color-mix(in srgb,var(--c) 13%,var(--cd));color:var(--tx);border:1px solid color-mix(in srgb,var(--c) 22%,var(--cd));width:100%}
+.sc .sv{flex:1;min-width:0}
+.sc b{display:block;font-size:21px;line-height:1.3;color:var(--ct)}
+.sc small{color:var(--tx);font-size:11.5px;line-height:1.4;display:block}
+.sc>svg{width:16px;height:16px;color:var(--mu)}
+.rw{display:flex;align-items:center;gap:8px;width:100%;text-align:right;background:none;color:var(--tx);border-radius:0;border-bottom:1px solid var(--bd);padding:8px 2px;font-weight:500}
+.rw:last-child{border-bottom:0}
+.rw>svg{width:15px;height:15px;color:var(--mu)}
+.rw.on{background:var(--sf);border-radius:12px}
+.rw.g3{display:grid;grid-template-columns:1.1fr 1.2fr .9fr;gap:6px;font-size:13px}
+.rw.g4{display:grid;grid-template-columns:1.25fr 1fr 1fr 1fr;gap:6px;font-size:12.5px;text-align:center}
+.rw.g4 .nm{text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rw.g4.hd3,.rw.g3.hd3{border-bottom:1px solid var(--bd);padding:6px 2px}
+.rw .nm{font-weight:600}
+.rw .ax{flex:1;min-width:0;font-size:13px}
+.st{display:inline-flex;align-items:center;gap:4px;padding:1px 9px;border-radius:99px;font-size:12px;font-weight:600;white-space:nowrap;justify-self:start}
+.st svg{width:14px;height:14px}
+.st.s{background:#DDF3E4;color:#1F7A45}
+.st.n{background:#FDE3E0;color:#B3261E}
+.st.o{background:#FFEBD0;color:#9A5B00}
+.st.p{background:#DDF3E4;color:#1F7A45}
+.st.l{background:#FFEBD0;color:#9A5B00}
+.st.a{background:#FDE3E0;color:#B3261E}
+.st.b{background:color-mix(in srgb,var(--bl) 15%,var(--cd));color:var(--blt)}
+.st.c{background:color-mix(in srgb,var(--co) 15%,var(--cd));color:var(--cot)}
+.st.g{background:var(--sf);color:var(--mu)}
+span.on{display:inline-block;width:9px;height:9px;border-radius:50%;background:#22c55e;margin-inline-end:6px;vertical-align:middle}
+
+/* ===== سه کاشی آمار ===== */
+.stat3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0}
+.stt{border-radius:16px;padding:9px 6px;text-align:center;background:color-mix(in srgb,var(--c) 13%,var(--cd));border:1px solid color-mix(in srgb,var(--c) 22%,var(--cd));color:var(--tx)}
+.stt small{display:block;font-size:10.5px;line-height:1.5;color:var(--tx)}
+.stt b{display:block;font-size:12px;line-height:1.6;color:var(--ct);white-space:normal}
+
+/* ===== ریز کارکرد روزانه ===== */
+.at{padding:8px 0;border-bottom:1px solid var(--bd)}
+.at:last-of-type{border:0}
+.at .rec{background:var(--bg);border-radius:12px;padding:5px 8px;margin:5px 0}
+.dayfoot{justify-content:space-between;margin-top:4px}
+.dayfoot small{font-size:11px}
+.at>small{display:block;line-height:1.6}
+
+/* ===== آکاردئون کاربران و تنظیمات ===== */
+.tabs3{display:grid;grid-template-columns:repeat(3,1fr);gap:5px;background:var(--cd);padding:5px;border-radius:16px;border:1px solid var(--bd);margin:8px 0}
+.tabs3 button{padding:8px 2px;border-radius:12px;font-size:11.5px;font-weight:700;background:none;color:var(--mu)}
+.tabs3 button.on{background:var(--pr);color:#fff}
+.wrap{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.chip{padding:6px 11px;border-radius:12px;font-size:11.5px;font-weight:700;border:1px solid var(--bd);background:var(--bg);color:var(--mu)}
+.chip.on{background:var(--pr);color:#fff;border-color:var(--pr)}
+.ac{background:var(--cd);border:1px solid var(--bd);border-radius:18px;overflow:hidden;margin:9px 0}
+.ac.open{border-color:var(--pr)}
+.ah{width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:11px 12px;background:none;color:var(--tx);text-align:right;border-radius:0}
+.ah>svg,.sh>svg{width:17px;height:17px;color:var(--mu);transform:rotate(-90deg);transition:transform .2s}
+.ac.open>.ah>svg,.ac.open>.ah .r>svg{transform:rotate(90deg);color:var(--pr)}
+.ah .r>svg{width:17px;height:17px;color:var(--mu);transform:rotate(-90deg);transition:transform .2s}
+.ah>.r{flex-wrap:nowrap;flex:none}
+.ah>span:first-child{min-width:0}
+.ab{padding:0 12px 12px;border-top:1px solid var(--bd)}
+.bdg{padding:3px 11px;border-radius:99px;font-size:11.5px;font-weight:700;background:var(--sf);color:var(--pr);border:1.5px solid transparent}
+.bdg.wn{background:#FFEBD0;color:#9A5B00}
+.bdg.rd{background:#FDE3E0;color:#B3261E}
+.bdg.ne{background:var(--bg);color:var(--mu);border-color:var(--bd)}
+.bdg.on{border-color:currentColor}
+.addbtn{background:var(--bt);color:var(--bx);font-weight:800;font-size:15px;padding:11px 20px;border-radius:18px;box-shadow:0 4px 12px rgba(43,122,87,.28)}
+.addbtn svg{vertical-align:-4px;margin-inline-start:2px}
+.addbtn.sm{padding:6px 12px;font-size:12px;box-shadow:none;border-radius:14px}
+
+/* بلوک جدید ساعات کاری */
+.wk{background:var(--bg);border:1.5px solid color-mix(in srgb,var(--am) 35%,var(--bd));border-radius:16px;padding:10px;margin:10px 0}
+.wk b.t{margin:0;font-size:13px}
+.wk .hint{display:block;margin-top:6px;font-size:11px;line-height:1.7}
+.whlist{margin:8px 0 6px}
+.whr{display:grid;align-items:center;gap:4px;margin:4px 0}
+.whr.g2{grid-template-columns:48px repeat(2,minmax(0,1fr)) 26px}
+.whr.g4{grid-template-columns:48px repeat(4,minmax(0,1fr)) 26px}
+.whr.offr{grid-template-columns:48px 1fr}
+.dchip{min-height:32px;padding:4px 2px;border-radius:10px;border:1px solid var(--bd);background:var(--cd);color:var(--mu);font-size:10px;font-weight:700;line-height:1.2;white-space:nowrap;display:flex;align-items:center;justify-content:center}
+.dchip.on{background:var(--pr);border-color:var(--pr);color:#fff}
+.whr input[type=time]{width:auto;min-width:0;min-height:32px;margin:0;padding:4px 2px;font-size:11.5px;text-align:center;border-radius:10px;line-height:1.2}
+.whr input[type=time]::-webkit-calendar-picker-indicator{display:none}
+.whr .off{font-size:11px;color:var(--mu);padding:0 4px}
+.whr .act{width:26px;height:26px;padding:0;border-radius:9px;background:var(--sf);color:var(--pr);font-size:15px;font-weight:800;line-height:1;display:flex;align-items:center;justify-content:center}
+.whsum{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:4px;background:var(--cd);border:1px solid var(--bd);border-radius:12px;padding:5px 10px}
+.whsum small{font-size:11px}
+.whsum b{font-size:13px;color:var(--pr);white-space:nowrap}
+.newtag{background:color-mix(in srgb,var(--co) 14%,var(--cd));color:var(--cot);font-size:10.5px;font-weight:800;padding:1px 9px;border-radius:99px}
+
+/* ===== یادداشت تغییرات ===== */
+.note{border:1.5px dashed var(--am);background:color-mix(in srgb,var(--am) 8%,var(--cd));color:var(--tx);border-radius:14px;padding:8px 10px;margin:8px 0;font-size:11.5px;line-height:1.7;display:flex;gap:6px;align-items:flex-start}
+.note:before{content:"◆";color:var(--am);font-size:10px;line-height:2;flex:none}
+.note b{color:var(--amt);font-weight:800}
+body.noguide .note{display:none}
+
+/* ===== قواعد ===== */
+.rules .ul{margin:4px 0 0;padding-inline-start:18px;font-size:12.5px;line-height:1.9}
+.rules .ul li{margin:2px 0}
+.rules .ul li::marker{color:var(--pr)}
+
+/* ===== شیت و چرخ‌دنده (همان اپ) ===== */
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:30}
+.sheet{position:fixed;left:0;right:0;bottom:0;max-width:min(520px,100vw);margin:auto;background:var(--cd);border-radius:24px 24px 0 0;padding:14px 16px calc(16px + env(safe-area-inset-bottom,0px));z-index:31;max-height:88vh;overflow:auto;box-shadow:0 -8px 30px rgba(0,0,0,.2);box-sizing:border-box}
+.sheet .addbtn{width:100%;margin-top:10px}
+.sheet label{min-width:0}
+.wbtn{width:100%;padding:10px;border-radius:12px;background:var(--bg);border:1px solid var(--bd);color:var(--tx);font-weight:700;margin:3px 0}
+.wov{position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:80}
+.wsh{position:fixed;bottom:0;left:0;right:0;max-width:min(520px,100vw);margin:auto;background:var(--cd);border-radius:24px 24px 0 0;padding:14px 16px calc(16px + env(safe-area-inset-bottom,0px));z-index:81;box-sizing:border-box}
+.wsh label{min-width:0}
+.wcols{display:flex;gap:6px;position:relative;margin:10px 0;direction:rtl}
+.wlc{box-sizing:border-box;flex:1;height:220px;overflow-y:auto;scroll-snap-type:y mandatory;padding:88px 0;text-align:center;scrollbar-width:none;position:relative;z-index:1}
+.wlc::-webkit-scrollbar{display:none}
+.wli{height:44px;line-height:44px;scroll-snap-align:center;font-size:17px;font-weight:700}
+.wband{position:absolute;left:0;right:0;top:88px;height:44px;border-radius:12px;background:var(--sf);opacity:.55;pointer-events:none;z-index:0}
+.wok{width:100%}
+
+/* ===== پیش‌نمایش (بیرون ستون گوشی) ===== */
+.pv-shell{max-width:560px;margin:0 auto;padding:8px 12px 36px}
+.pv-top{position:sticky;top:8px;z-index:25;display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:space-between;background:linear-gradient(135deg,var(--pvb),var(--pvt));color:#fff;border-radius:18px;padding:10px 14px;box-shadow:0 8px 20px rgba(20,60,40,.22)}
+.pv-msg{font-size:12.5px;line-height:1.6;display:flex;flex-direction:column}
+.pv-msg b{font-size:13.5px}
+.pv-msg span{opacity:.86;font-size:11.5px}
+.pv-sw{display:inline-flex;align-items:center;gap:6px;background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.3);padding:5px 10px;border-radius:99px;font-size:11.5px;font-weight:700;cursor:pointer;color:#fff;white-space:nowrap}
+.pv-sw input{accent-color:#fff;width:16px;height:16px;margin:0}
+.pv-nav{display:flex;gap:5px;background:var(--cd);border:1px solid var(--bd);border-radius:16px;padding:5px;margin:10px 0}
+.pv-nav button{flex:1;background:none;color:var(--mu);padding:8px 4px;border-radius:12px;font-size:12px;font-weight:700;white-space:nowrap;line-height:1.5}
+.pv-nav button.on{background:var(--pr);color:#fff}
+.pv-stage{border:1.5px dashed #A9C4B5;border-radius:30px;padding:10px;background:rgba(255,255,255,.35)}
+.pv-cap{display:flex;justify-content:space-between;font-size:10.5px;color:#51705E;margin:0 6px 8px}
+.phone{max-width:520px;margin:0 auto;background:var(--bg);border-radius:26px;border:1px solid var(--bd);box-shadow:0 16px 36px rgba(20,50,35,.16);overflow:hidden}
+.pv-foot{text-align:center;font-size:11px;color:#5D7266;margin-top:12px}
+@media(max-width:430px){
+  .pv-shell{padding:6px 8px 28px}
+  .pv-top{padding:8px 10px;gap:6px}
+  .pv-msg b{font-size:12px}
+  .pv-msg span{font-size:10.5px}
+  .pv-nav button{font-size:10.5px;padding:7px 2px;white-space:normal;line-height:1.4}
+  .pv-cap{font-size:9.5px}
+  .whr{gap:3px;margin:3px 0}
+  .whr.g2{grid-template-columns:44px repeat(2,minmax(0,1fr)) 24px}
+  .whr.g4{grid-template-columns:44px repeat(4,minmax(0,1fr)) 24px}
+  .whr.offr{grid-template-columns:44px 1fr}
+  .dchip{font-size:9.5px;min-height:30px}
+  .whr input[type=time]{font-size:10.5px;padding:4px 0;min-height:30px}
+  .whr .act{width:24px;height:24px;font-size:14px}
+}
+body.noguide .pv-foot{color:#5D7266}
+@media(prefers-color-scheme:dark){
+  .pv-stage{background:rgba(255,255,255,.04);border-color:#2B4034}
+  .pv-cap,.pv-foot{color:#9DB5A5}
+}
+.ts{position:fixed;top:calc(10px + env(safe-area-inset-top,0px));left:12px;right:12px;max-width:496px;margin:auto;background:var(--bt);color:var(--bx);padding:10px 14px;border-radius:16px;z-index:95;font-size:13px;box-shadow:0 8px 24px rgba(0,0,0,.2)}
+#det{scroll-margin-top:100px}
+</style>
+</head>
+<body>
+<div class="pv-shell">
+  <div class="pv-top">
+    <div class="pv-msg"><b>پیش‌نمایش تعاملی پیشنهادی</b><span>— هنوز در برنامه اعمال نشده</span></div>
+    <label class="pv-sw"><input type="checkbox" id="guideSw" checked data-ch="guide"><span>راهنمای تغییرات</span></label>
+  </div>
+  <div class="pv-nav" id="pnav">
+    <button data-c="go" data-a='["dash"]'>داشبورد</button>
+    <button class="on" data-c="go" data-a='["mon"]'>پایش ساعات کاری</button>
+    <button data-c="go" data-a='["set"]'>تنظیمات ← کاربران و امنیت</button>
+  </div>
+  <div class="pv-stage">
+    <div class="pv-cap"><span>پیش‌نمایش رابط برنامه</span><span>داده‌های ساختگی · کاملاً آفلاین</span></div>
+    <div class="phone"><div id="app"></div></div>
+  </div>
+  <div class="pv-foot">این فایل مستقل است و هیچ فایل یا کد برنامه را تغییر نمی‌دهد.</div>
+</div>
+<script>
+'use strict';
+/* ============ helpers (بر اساس public/core.js) ============ */
+const $ = i => document.getElementById(i);
+const fa = s => String(s).replace(/\d/g, d => '۰۱۲۳۴۵۶۷۸۹'[d]);
+const en = s => String(s == null ? '' : s).replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
+const e = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const DAY = 864e5, H = 36e5;
+let SEQ = 0;
+const uid = () => 'x' + (++SEQ);
+const iso = d => { const x = new Date(d); return x.getFullYear() + '-' + String(x.getMonth() + 1).padStart(2, '0') + '-' + String(x.getDate()).padStart(2, '0'); };
+const today = () => iso(Date.now());
+const dt = s => new Date(s + 'T12:00:00');
+const addD = (s, n) => iso(dt(s).getTime() + n * DAY);
+const dnum = s => Math.round(dt(s).getTime() / DAY);
+const PF = new Intl.DateTimeFormat('fa-IR-u-ca-persian', { day: 'numeric', month: 'long' });
+const PW = new Intl.DateTimeFormat('fa-IR', { weekday: 'long' });
+const PM = new Intl.DateTimeFormat('fa-IR-u-ca-persian', { month: 'long', year: 'numeric' });
+const fd = s => PF.format(dt(s));
+const fw = s => PW.format(dt(s));
+const tmT = ms => ms ? new Intl.DateTimeFormat('fa-IR', { timeZone: 'Asia/Tehran', hour: '2-digit', minute: '2-digit' }).format(ms) : '';
+const hm24 = ms => ms ? new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Tehran', hour: '2-digit', minute: '2-digit', hour12: false }).format(ms) : '';
+const toMs = (day, t) => t ? new Date(`${day}T${t}:00+03:30`).getTime() : 0;   // ساعت ایران، بدون ساعت تابستانی
+const msAt = (day, mins) => new Date(`${day}T00:00:00+03:30`).getTime() + mins * 60000;
+
+/* عدد فارسی با جداکننده اعشار فارسی */
+const faNum = (n, dec = 1) => {
+  const p = Math.pow(10, dec), r = Math.round(Number(n) * p) / p;
+  return fa(String(r)).replace('.', '٫');
+};
+/* مدت کامل: «X ساعت و Y دقیقه» — صفر: «۰ ساعت» */
+const dhm = ms => {
+  const m = Math.max(0, Math.round((ms || 0) / 6e4)), h = Math.floor(m / 60), mi = m % 60;
+  if (!m) return '۰ ساعت';
+  return (h ? fa(h) + ' ساعت' : '') + (mi ? (h ? ' و ' : '') + fa(mi) + ' دقیقه' : '');
+};
+/* مدت فشرده برای نشان روزانه: ۱:۳۰ */
+const shortDur = ms => {
+  const m = Math.max(0, Math.round((ms || 0) / 6e4)), h = Math.floor(m / 60), mi = m % 60;
+  return fa(h) + ':' + fa(String(mi).padStart(2, '0'));
+};
+const hrs = ms => faNum((ms || 0) / H, 1);
+
+/* تقویم شمسی — همان jparts/j2iso برنامه */
+const JP = new Intl.DateTimeFormat('en-u-ca-persian', { year: 'numeric', month: 'numeric', day: 'numeric', timeZone: 'UTC' });
+const jparts = s => { const o = {}; JP.formatToParts(new Date(s + 'T12:00:00Z')).forEach(p => { if (p.type !== 'literal') o[p.type] = parseInt(p.value, 10); }); return [o.year, o.month, o.day]; };
+function j2iso(y, m, d) {
+  if (!(y >= 1300 && y <= 1600 && m >= 1 && m <= 12 && d >= 1 && d <= 31)) return null;
+  const base = Date.UTC(y + 621, 2, 21) + ((m < 7 ? (m - 1) * 31 : 186 + (m - 7) * 30) + d - 1) * 864e5;
+  for (const k of [0, -1, 1, -2, 2, -3, 3]) { const s = new Date(base + k * 864e5).toISOString().slice(0, 10), p = jparts(s); if (p[0] === y && p[1] === m && p[2] === d) return s; }
+  return null;
+}
+const JMN = ['فروردین', 'اردیبهشت', 'خرداد', 'تیر', 'مرداد', 'شهریور', 'مهر', 'آبان', 'آذر', 'دی', 'بهمن', 'اسفند'];
+const WDF = ['شنبه', 'یکشنبه', 'دوشنبه', 'سه‌شنبه', 'چهارشنبه', 'پنجشنبه', 'جمعه'];
+const jLabel = s => { const p = jparts(s); return `${fa(p[2])} ${JMN[p[1] - 1]} ${fa(p[0])}`; };
+const pIdx = s => (dt(s).getDay() + 1) % 7;                       // ۰=شنبه … ۶=جمعه
+const firstOfJMonth = s => addD(s, -(jparts(s)[2] - 1));
+
+/* ============ آیکون‌ها و هدلپرهای کارت ============ */
+const ICON = {
+  cl: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  cal: '<rect x="4" y="5" width="16" height="15" rx="3"/><path d="M8 3v4M16 3v4M4 10h16"/>',
+  rep: '<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/>',
+  hr: '<path d="M7 3h10M7 21h10M8 3v3l4 4 4-4V3M8 21v-3l4-4 4 4v3"/>',
+  wn: '<path d="M12 3l9 16H3z"/><path d="M12 10v4M12 17h.01"/>',
+  ok: '<circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/>',
+  home: '<path d="M4 11l8-7 8 7v9H4z"/>',
+  usr: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-5 15-5 16 0"/>',
+  bell: '<path d="M6 9a6 6 0 0112 0c0 6 2 7 2 7H4s2-1 2-7M10 19a2 2 0 004 0"/>',
+  users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-4 3.2-6 6.5-6s5.9 2 6.5 6M16 4.8a3.5 3.5 0 010 6.4M18 14.2c2 .6 3.3 2.4 3.5 5.8"/>',
+  box: '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M4 7.5l8 4.5 8-4.5M12 12v9"/>',
+  chev: '<path d="M15 6l-6 6 6 6"/>',
+  back: '<path d="M9 6l6 6-6 6"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  gear: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9L17 7M7 17l-2.1 2.1"/>',
+  bars: '<path d="M5 20V10M12 20V4M19 20v-7"/>'
+};
+const svg = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${ICON[k] || ''}</svg>`;
+const ct = (c, i, t, x = '') => `<b class="t"><span class="ico" style="--c:var(--${c})">${svg(i)}</span>${t}${x ? `<span style="margin-right:auto">${x}</span>` : ''}</b>`;
+const note = t => `<div class="note"><span><b>تغییر پیشنهادی:</b> ${t}</span></div>`;
+const onl = id => (STAFF.find(u => u.id === id) || {}).online ? '<span class="on" title="آنلاین"></span>' : '';
+const chip = (k, txt, ic) => `<span class="st ${k}">${txt}${ic ? svg(ic) : ''}</span>`;
+
+/* رویدادها — همان الگوی data-c / data-ch برنامه */
+const ck = (f, ...a) => ` data-c="${f}" data-a="${e(JSON.stringify(a))}"`;
+const ch = (f, ...a) => ` data-ch="${f}" data-a="${e(JSON.stringify(a))}"`;
+const F = {};
+
+function toast(t) {
+  const d = document.createElement('div'); d.className = 'ts'; d.textContent = t;
+  document.body.appendChild(d); setTimeout(() => d.remove(), 3400);
+}
+
+/* ============ داده‌ی ساختگی و قطعی (بدون تصادف) ============ */
+const seg = (a, b) => [[a, b]];
+const DEF_WH = () => [0, 1, 2, 3, 4, 5].map(() => seg('08:00', '16:00')).concat([[]]);
+/* هر روز هفته جداگانه: آرایه‌ای از ۰ تا ۲ تکه شیفت ["HH:MM","HH:MM"] — ۰=شنبه … ۶=جمعه */
+const STAFF = [
+  { id: 'zahra', name: 'زهرا احمدی', online: 1, hd: 1, wh: [seg('08:00', '22:00'), seg('08:00', '22:00'), seg('13:00', '18:00'), seg('12:00', '22:00'), [['08:00', '12:00'], ['16:00', '20:00']], seg('08:00', '16:00'), []], zn: [1, 2], quota: 26, usedBase: 4, perm: { att: 1, lv: 1, rp: 1 } },
+  { id: 'maryam', name: 'مریم رضایی', online: 0, hd: 0, wh: [seg('08:00', '15:30'), seg('08:00', '15:30'), seg('08:00', '15:30'), seg('08:00', '15:30'), seg('08:00', '15:30'), seg('08:00', '13:00'), []], zn: [2], quota: 24, usedBase: 7, perm: { att: 1, lv: 1, rp: 1 } },
+  { id: 'ali', name: 'علی کریمی', online: 0, hd: 0, wh: [0, 1, 2, 3, 4, 5].map(() => seg('09:00', '17:00')).concat([[]]), zn: [3], quota: 28, usedBase: 2, perm: { att: 1, lv: 0, rp: 1, sh: 1 } },
+  { id: 'saeed', name: 'سعید محمدی', online: 0, hd: 0, wh: [seg('08:00', '16:00'), seg('08:00', '16:00'), seg('08:00', '14:00'), seg('10:00', '18:00'), seg('14:00', '22:00'), seg('08:00', '16:00'), []], zn: [], quota: 20, usedBase: 0, perm: { att: 1, lv: 1, rp: 0 } }
+];
+/* کمک‌تابع‌های ساعات شیفت: دقیقه تکه، دقیقه/ساعت روز، جمع هفته */
+const hmMin = t => { const [h, m] = String(t || '0:0').split(':').map(Number); return (h || 0) * 60 + (m || 0); };
+const segMin = s => Math.max(0, hmMin(s[1]) - hmMin(s[0]));
+const dayMin = segs => (segs || []).reduce((a, s) => a + segMin(s), 0);
+const weekMin = wh => (wh || []).reduce((a, segs) => a + dayMin(segs), 0);
+const whOf = u => (u && u.wh && u.wh.length === 7 ? u.wh : DEF_WH());
+const workDayCount = wh => (wh || []).filter(s => s && s.length).length;
+const PL = { att: 'حضور', lv: 'مرخصی', rp: 'گزارش', ex: 'تاریخ نزدیک', sh: 'کسری', vr: 'مشاهده گزارش‌ها' };
+
+/* نزدیک‌ترین روز کاری (جمعه تعطیل) رو به عقب */
+function workBack(k) {
+  let d = addD(today(), -k);
+  for (let i = 0; i < 7 && pIdx(d) === 6; i++) d = addD(d, -1);
+  return d;
+}
+
+const LEAVES = [
+  { id: 'l1', u: 'maryam', day: today(), st: 'ok', t: 'd' },                     // امروز: مرخصی
+  { id: 'l2', u: 'maryam', day: workBack(3), st: 'ok', t: 'd' },                  // مرخصی کامل تأییدشده
+  { id: 'l3', u: 'maryam', day: workBack(9), st: 'p', t: 'd' },                   // در انتظار
+  { id: 'l4', u: 'zahra', day: workBack(8), st: 'p', t: 'd' },                    // در انتظار
+  { id: 'l5', u: 'zahra', day: workBack(13), st: 'ok', t: 'd' },                 // مرخصی کامل روی روز ۱۴ ساعته
+  { id: 'l6', u: 'ali', day: workBack(12), st: 'no', t: 'd' },                    // رد شده
+  { id: 'l7', u: 'saeed', day: workBack(17), st: 'ok', t: 'h', f: 16, to: 18 },  // مرخصی ساعتی تأییدشده (داخل شیفت چهارشنبه)
+  { id: 'l8', u: 'saeed', day: workBack(24), st: 'ok', t: 'd' }
+];
+const LVOK = {};
+LEAVES.forEach(l => { if (l.st === 'ok') LVOK[l.u + '|' + l.day] = l; });
+const ATT = [];
+
+function mk(u, day, startMin, durMin) {
+  const n = { id: uid(), u, day, in: msAt(day, startMin), out: msAt(day, startMin + durMin) };
+  ATT.push(n); return n;
+}
+function mkOpen(u, day, startMin) {
+  const n = { id: uid(), u, day, in: msAt(day, startMin), out: 0 };
+  ATT.push(n); return n;
+}
+
+function genAtt() {
+  const OT = { zahra: [2, 17], maryam: [9, 24], ali: [13], saeed: [13] };
+  const DF = { zahra: [5, 20], maryam: [16], ali: [10, 23], saeed: [21] };
+  const ABS_ALI = workBack(6);                           // یک روز غیبت (روز کاری تضمین‌شده)
+  let offK = 0;                                          // یک جمعه که علی سرِ کار آمده (اضافه‌کار روز غیرکاری)
+  for (let k = 6; k < 45; k++) { if (pIdx(addD(today(), -k)) === 6) { offK = k; break; } }
+  for (let k = 0; k < 50; k++) {
+    const day = addD(today(), -k), wd = pIdx(day);
+    if (k === 0) {                                       // امروز: ۳ حاضر · ۱ مرخصی
+      for (const u of STAFF) {
+        if (u.id === 'maryam') continue;                 // مرخصی امروز
+        const segs = whOf(u)[wd];
+        if (!segs.length) continue;
+        if (u.id === 'saeed') { mkOpen(u.id, day, hmMin(segs[0][0])); continue; }   // رکورد بدون خروج از شروع اولین تکه
+        segs.forEach(s => mk(u.id, day, hmMin(s[0]), segMin(s)));
+      }
+      continue;
+    }
+    if (wd === 6) {                                      // جمعه تعطیل (بدون شیفت)
+      if (k === offK) mk('ali', day, 9 * 60, 4 * 60);
+      continue;
+    }
+    for (const u of STAFF) {
+      const segs = whOf(u)[wd];
+      if (!segs.length) continue;                        // روز بدون شیفت
+      const lv = LVOK[u.id + '|' + day];
+      if (lv && lv.t === 'd') continue;                  // مرخصی کامل تأییدشده
+      if (u.id === 'ali' && day === ABS_ALI) continue;   // غایب
+      const extra = (OT[u.id] || []).includes(k) ? 75      // اضافه‌کار
+        : (DF[u.id] || []).includes(k) ? -60 : 0;         // کسری
+      segs.forEach((s, i) => {
+        let a = hmMin(s[0]), b = hmMin(s[1]);
+        if (i === segs.length - 1 && extra) b = Math.max(a + 30, Math.min(24 * 60, b + extra));   // فقط تکه آخر
+        if (lv && lv.t === 'h') {                        // مرخصی ساعتی: بازه مرخصی از شیفت کم می‌شود
+          const lf = lv.f * 60, lt = lv.to * 60;
+          if (lt <= a || lf >= b) mk(u.id, day, a, b - a);
+          else {
+            if (lf > a) mk(u.id, day, a, Math.min(b, lf) - a);
+            if (lt < b) mk(u.id, day, Math.max(a, lt), b - Math.max(a, lt));
+          }
+        } else mk(u.id, day, a, b - a);
+      });
+    }
+  }
+}
+genAtt();
+
+/* ============ محاسبه گزارش بازه (قواعد پیشنهادی) ============ */
+function calc(u, from, to) {
+  const wh = whOf(u), t0 = dnum(today());
+  const days = []; let worked = 0, deficit = 0, overtime = 0, expected = 0, leave = 0, workDays = 0;
+  let d = from, guard = 0, n = 0;
+  while (dnum(d) <= dnum(to) && guard++ < 400) {
+    n++;
+    const wd = pIdx(d), segs = wh[wd] || [], work = segs.length > 0, future = dnum(d) > t0;
+    const expDay = dayMin(segs) * 60000;                     // انتظار روز از روی شیفت(های) همان روز هفته
+    const recs = ATT.filter(r => r.u === u.id && r.day === d).sort((a, b) => a.in - b.in);
+    const open = recs.some(r => !r.out);
+    const w = recs.reduce((s, r) => s + (r.out ? Math.max(0, r.out - r.in) : 0), 0);
+    let leaveMs = 0;
+    if (work) LEAVES.forEach(l => {
+      if (l.u === u.id && l.day === d && l.st === 'ok') leaveMs = Math.max(leaveMs, l.t === 'd' ? expDay : (l.to - l.f) * H);
+    });
+    leaveMs = Math.min(leaveMs, expDay);                     // تمام‌روز = کل انتظار روز؛ ساعتی = حداکثر تا انتظار روز
+    const expBase = work ? Math.max(0, expDay - leaveMs) : 0;
+    let ot = 0, df = 0;
+    if (!future && !open) {
+      if (work) { ot = Math.max(0, w - expBase); df = Math.max(0, expBase - w); }
+      else ot = w;                                           // کار در روز غیرکاری
+    }
+    worked += w;                                             // فقط رکوردهای بسته
+    if (!future) {
+      expected += expBase;
+      if (!open) { deficit += df; overtime += ot; }
+      if (work) leave += leaveMs;
+    }
+    if (work) workDays++;                                    // روزهایی که شیفت دارند
+    days.push({ day: d, wd, work, future, recs, open, worked: w, leave: leaveMs, expected: expBase, ot, def: df });
+    d = addD(d, 1);
+  }
+  return { days, worked, deficit, overtime, expected, leave, workDays, n };
+}
+
+function monthHours(u) {
+  const ws = firstOfJMonth(today());
+  return ATT.filter(x => x.u === u.id && x.day >= ws && x.day <= today() && x.out)
+    .reduce((a, x) => a + (x.out - x.in), 0);
+}
+
+const ATN = { p: ['حاضر', 'ok', 's'], l: ['مرخصی', 'cal', 'o'], a: ['غایب', 'wn', 'n'] };
+function attSt(id) {
+  const t = today();
+  if (ATT.some(x => x.u === id && x.day === t)) return 'p';
+  if (LEAVES.some(x => x.u === id && x.st === 'ok' && x.day === t)) return 'l';
+  return 'a';
+}
+const selStaff = () => STAFF.find(u => u.id === ST.staff) || STAFF[0];
+
+/* ============ وضعیت و چرخ‌دنده‌ی تاریخ ============ */
+const ST = {
+  screen: 'mon', guide: true, preset: 'month',
+  from: firstOfJMonth(today()), to: today(),
+  staff: STAFF[0].id, st: 'u', uo: { zahra: true }, ae: null, nu: 0
+};
+
+function wheelUI(title, cols, onOk) {
+  const Hh = 44, ov = document.createElement('div'), sh = document.createElement('div');
+  ov.className = 'wov'; sh.className = 'wsh'; sh.setAttribute('role', 'dialog');
+  sh.innerHTML = `<div class="r sp"><b>${title}</b><button class="s sm" data-x="1">بستن</button></div><div class="wcols"><i class="wband"></i></div><button class="addbtn wok">تأیید</button>`;
+  const wrap = sh.querySelector('.wcols'), els = [];
+  cols.forEach(col => {
+    const d = document.createElement('div'); d.className = 'wlc';
+    d.innerHTML = col.items.map(([v, tx]) => `<div class="wli">${tx}</div>`).join('');
+    wrap.appendChild(d); els.push(d);
+  });
+  const close = () => { ov.remove(); sh.remove(); };
+  ov.onclick = close; sh.querySelector('[data-x]').onclick = close;
+  sh.querySelector('.wok').onclick = () => {
+    const vals = els.map((d, i) => cols[i].items[Math.max(0, Math.min(cols[i].items.length - 1, Math.round(d.scrollTop / Hh)))][0]);
+    close(); onOk(vals);
+  };
+  document.body.append(ov, sh);
+  els.forEach((d, i) => { d.scrollTop = Math.max(0, cols[i].items.findIndex(x => String(x[0]) === String(cols[i].sel))) * Hh; });
+}
+
+function openWheel(value, title, fn) {
+  const p = jparts(value || today());
+  wheelUI(title || 'انتخاب تاریخ', [
+    { items: Array.from({ length: 31 }, (_, i) => [i + 1, fa(i + 1)]), sel: p[2] },
+    { items: JMN.map((n, i) => [i + 1, n]), sel: p[1] },
+    { items: Array.from({ length: 30 }, (_, i) => [1400 + i, fa(1400 + i)]), sel: p[0] }
+  ], ([d, m, y]) => {
+    let dd = +d, out = null;
+    while (dd >= 1 && !(out = j2iso(+y, +m, dd))) dd--;   // مثل برنامه: روز نامعتبر به عقب اصلاح می‌شود
+    if (out) fn(out);
+  });
+}
+
+/* دکمه‌ی تاریخ شمسی مثل jdi برنامه */
+const jdi = (isoStr, key, title) => `<button class="wbtn" type="button"${ck('wOpen', isoStr || today(), key, title || '')}>${jLabel(isoStr || today())}</button>`;
+F.wOpen = (isoStr, key, title) => openWheel(isoStr, title, out => F.datePick(key, out));
+/* ============ بازه: پیش‌فرض‌ها و اصلاح خودکار ============ */
+const PRESETS = {
+  month: () => [firstOfJMonth(today()), today()],
+  d7: () => [addD(today(), -6), today()],
+  d30: () => [addD(today(), -29), today()]
+};
+const MAXSPAN = 366;
+function setRange(f, t, preset) {
+  let from = f, to = t;
+  if (dnum(from) > dnum(to)) {
+    if (preset === 'to') { from = to; toast('تاریخ شروع به تاریخ پایان تنظیم شد'); }
+    else { to = from; toast('تاریخ پایان به تاریخ شروع تنظیم شد'); }
+  }
+  if (dnum(to) - dnum(from) > MAXSPAN) {
+    if (preset === 'to') { from = addD(to, -MAXSPAN); toast('بازه حداکثر یک سال است؛ تاریخ شروع اصلاح شد'); }
+    else { to = addD(from, MAXSPAN); toast('بازه حداکثر یک سال است؛ تاریخ پایان اصلاح شد'); }
+  }
+  ST.from = from; ST.to = to; ST.preset = preset === 'from' || preset === 'to' ? null : preset;
+}
+F.preset = k => { const [a, b] = PRESETS[k](); ST.from = a; ST.to = b; ST.preset = k; render(); };
+F.datePick = (key, out) => {
+  if (key === 'from') setRange(out, ST.to, 'from');
+  else if (key === 'to') setRange(ST.from, out, 'to');
+  else if (key === 'ae' && ST.ae) { ST.ae.day = out; render(); return; }
+  render();
+};
+F.guide = v => { ST.guide = !!v; document.body.classList.toggle('noguide', !v); };
+F.go = s => {
+  ST.screen = s; ST.ae = null; ST.nu = 0;
+  render();
+  if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' });
+};
+F.pick = id => {
+  ST.staff = id; render();
+  const el = $('det');
+  if (el && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+};
+F.fake = t => toast(t || 'این بخش در پیش‌نمایش غیرفعال است');
+
+/* ============ هدر اپ ============ */
+const TTL = { dash: 'داشبورد', mon: 'پایش ساعات کاری', set: 'تنظیمات' };
+function phoneHead() {
+  const t = today();
+  return `<header class="hd"><div class="who"><button class="av"${ck('go', 'set')} aria-label="تنظیمات">${svg('usr')}</button><div><b>مدیر نمونه</b><small>${fw(t)}، ${fd(t)}</small></div></div><b class="ht">${TTL[ST.screen]}</b><div class="r"><button class="ib"${ck('fake', 'اعلان‌ها در پیش‌نمایش نمایش داده نمی‌شوند')} aria-label="اعلان‌ها">${svg('bell')}</button><button class="s"${ck('fake', 'خروج از حساب در پیش‌نمایش غیرفعال است')}>خروج</button></div></header>`;
+}
+
+/* ============ صفحه ۱: داشبورد ============ */
+function Vdash() {
+  const rows = STAFF.map(u => ({ u, s: attSt(u.id), h: monthHours(u) }));
+  const cnt = k => rows.filter(r => r.s === k).length;
+  return `<div class="stat2 one"><button class="sc" style="--c:var(--pr);--ct:var(--pr)"${ck('go', 'mon')}><span class="ico">${svg('users')}</span><span class="sv"><b>${fa(cnt('p'))} از ${fa(STAFF.length)}</b><small>حاضر امروز</small></span>${svg('chev')}</button></div>
+  <div class="c">${ct('pr', 'cl', 'پایش ساعات کاری', `<button class="s sm"${ck('go', 'mon')}>مشاهده همه ${svg('chev')}</button>`)}
+    <small>${fa(cnt('p'))} حاضر · ${fa(cnt('l'))} مرخصی · ${fa(cnt('a'))} غایب</small>
+    <div class="rw g3 hd3"><small>کارمند</small><small>وضعیت</small><small>ساعات این ماه</small></div>
+    ${rows.map(r => `<button class="rw g3"${ck('dRow', r.u.id)}><span class="nm">${onl(r.u.id)}${e(r.u.name)}</span>${chip(ATN[r.s][2], ATN[r.s][0], ATN[r.s][1])}<span>${hrs(r.h)}</span></button>`).join('')}
+    ${note('عنوان کارت از «حضور و غیاب امروز» به «پایش ساعات کاری» تغییر می‌کند؛ مقصد کلیک همان صفحه فعلی است (کلید dat).')}
+  </div>
+  <div class="c">${ct('bl', 'rep', 'گزارش روزانه')}<small>در این پیش‌نمایش فقط کارت حضور و پایش ساعات کاری نمایش داده شده است.</small>
+    <div class="r" style="margin-top:6px"><button class="s sm"${ck('go', 'mon')}>باز کردن پایش ساعات کاری ${svg('chev')}</button></div>
+  </div>`;
+}
+F.dRow = id => { if (id) ST.staff = id; F.go('mon'); };
+
+/* ============ صفحه ۲: پایش ساعات کاری ============ */
+function rangeCard(c) {
+  const nDays = dnum(ST.to) - dnum(ST.from) + 1;
+  const presetChip = (k, l) => `<button class="chip${ST.preset === k ? ' on' : ''}"${ck('preset', k)}>${l}</button>`;
+  return `<div class="c">${ct('pr', 'cal', 'بازه گزارش')}
+    <div class="r2">
+      <label><small>از تاریخ</small>${jdi(ST.from, 'from', 'انتخاب تاریخ شروع')}</label>
+      <label><small>تا تاریخ</small>${jdi(ST.to, 'to', 'انتخاب تاریخ پایان')}</label>
+    </div>
+    <div class="wrap">${presetChip('month', 'این ماه')}${presetChip('d7', '۷ روز اخیر')}${presetChip('d30', '۳۰ روز اخیر')}</div>
+    <small>از ${jLabel(ST.from)} تا ${jLabel(ST.to)} · ${fa(nDays)} روز · ${fa(c.workDays)} روز کاری · مبنا: ساعات کاری تعریف‌شده هر کاربر</small>
+    ${note('انتخاب بازه با همان چرخ‌دنده تاریخ موجود در برنامه.')}
+  </div>`;
+}
+
+function summaryCard(rows) {
+  return `<div class="c">${ct('bl', 'rep', 'خلاصه پرسنل در بازه')}
+    <small>برای ریز کارکرد روزانه، یک نفر را انتخاب کنید</small>
+    <div class="rw g4 hd3"><small>کارمند</small><small>کارکرد</small><small>کسری</small><small>اضافه</small></div>
+    ${rows.map(({ u, r }) => `<button class="rw g4${ST.staff === u.id ? ' on' : ''}"${ck('pick', u.id)}>
+      <span class="nm">${onl(u.id)}${e(u.name)}</span>
+      <span>${hrs(r.worked)}</span>
+      <span style="${r.deficit ? 'color:var(--cot);font-weight:700' : ''}">${r.deficit ? hrs(r.deficit) : '—'}</span>
+      <span style="${r.overtime ? 'color:var(--blt);font-weight:700' : ''}">${r.overtime ? hrs(r.overtime) : '—'}</span>
+    </button>`).join('')}
+    ${note('گزارش بازه: مجموع کارکرد، کسری و اضافه کار')}
+  </div>`;
+}
+
+function dayBadge(d) {
+  if (d.future) return `<span class="st g">در آینده</span>`;
+  if (d.open) return `<span class="st o">خروج ثبت نشده</span>`;
+  if (d.leave > 0 && d.worked === 0 && d.recs.length === 0) return `<span class="st l">مرخصی</span>`;
+  if (!d.work) return d.worked > 0 ? `<span class="st b">+ ${shortDur(d.ot)}</span>` : `<span class="st g">تعطیل</span>`;
+  if (d.worked === 0) return `<span class="st n">غایب</span>`;
+  if (d.ot > 0) return `<span class="st b">+ ${shortDur(d.ot)}</span>`;
+  if (d.def > 0) return `<span class="st c">− ${shortDur(d.def)}</span>`;
+  return '';                                                 // روز عادی: بدون برچسب
+}
+
+function recRow(r) {
+  return `<div class="r sp rec">
+    <small>${r.out ? `ورود ${tmT(r.in)} · خروج ${tmT(r.out)} · ${dhm(r.out - r.in)}` : `ورود ${tmT(r.in)} · خروج ثبت نشده`}</small>
+    <span class="r" style="flex-wrap:nowrap;gap:4px"><button class="s sm"${ck('aeOpen', r.id)}>ویرایش</button><button class="s sm"${ck('aeDel', r.id)}>حذف</button></span>
+  </div>`;
+}
+
+function detailCard(u, r) {
+  const LV = LEAVES.filter(l => l.u === u.id).sort((a, b) => a.day < b.day ? 1 : -1);
+  const rows = r.days.slice().reverse();
+  return `<div class="c" id="det">${ct('pr', 'usr', e(u.name), `<button class="addbtn sm"${ck('aeOpen', '')}>+ افزودن ورود/خروج</button>`)}
+    <div class="stat3">
+      <div class="stt" style="--c:var(--pr);--ct:var(--pr)"><small>مجموع کارکرد</small><b>${dhm(r.worked)}</b></div>
+      <div class="stt" style="--c:var(--co);--ct:var(--cot)"><small>کسری کار</small><b>${dhm(r.deficit)}</b></div>
+      <div class="stt" style="--c:var(--bl);--ct:var(--blt)"><small>اضافه کار</small><b>${dhm(r.overtime)}</b></div>
+    </div>
+    <small>${fa(r.workDays)} روز کاری · انتظار ${dhm(r.expected)} · مرخصی تأییدشده ${dhm(r.leave)}</small>
+    <hr>
+    <b>ریز کارکرد</b>
+    ${rows.map(d => {
+      const bdg = dayBadge(d);
+      const dev = !d.future && (d.open || (!d.work && d.worked > 0) || (d.work && (d.ot > 0 || d.def > 0 || (d.worked === 0 && d.leave === 0))));
+      const noRec = !d.recs.length && !d.future && d.work && d.leave === 0 ? '<small>بدون ثبت ورود/خروج</small>' : '';
+      return `<div class="at">
+      <div class="r sp"><b>${fd(d.day)} <small>(${fw(d.day)})</small></b>${bdg}</div>
+      ${d.leave > 0 ? `<small>مرخصی تأییدشده: ${dhm(d.leave)}</small>` : ''}
+      ${d.recs.length ? d.recs.map(recRow).join('') : noRec}
+      ${dev ? `<div class="r dayfoot"><small>کارکرد روز: ${dhm(d.worked)}</small><small>انتظار: ${d.expected ? dhm(d.expected) : '۰ ساعت'}</small></div>` : ''}
+    </div>`;
+    }).join('') || '<small>در این بازه روزی نیست</small>'}
+    ${note('روزهای عادی برچسب ندارند؛ فقط کسری، اضافه کار، مرخصی، غیبت و تعطیلی نشان داده می‌شود.')}
+    <hr>
+    <b>تاریخچه مرخصی‌ها</b>
+    ${LV.map(l => `<div class="r sp" style="margin:4px 0"><span>${fd(l.day)} · ${lvTxt(l)}</span>${lvBadge(l.st)}</div>`).join('') || '<br><small>مرخصی ثبت نشده است</small>'}
+  </div>`;
+}
+const lvTxt = l => l.t === 'd' ? 'روزانه' : 'ساعتی از ' + fa(l.f) + ' تا ' + fa(l.to);
+const lvBadge = st => st === 'ok' ? '<span class="bdg">تأیید شد</span>' : st === 'p' ? '<span class="bdg wn">در انتظار</span>' : '<span class="bdg rd">رد شد</span>';
+
+function rulesCard() {
+  return `<div class="c rules">${ct('am', 'ok', 'قواعد محاسبه')}
+    <ul class="ul">
+      <li>ساعات کاری هر روز هفته جداگانه تعریف می‌شود؛ هر روز یک یا دو تکه شیفت.</li>
+      <li>کارکرد هر روز = مجموع (خروج − ورود) همان روز؛ چند تکه شیفت جمع می‌شود.</li>
+      <li>کسری و اضافه کار روزانه جدا محاسبه و جمع می‌شوند (خالص نمی‌شوند).</li>
+      <li>مرخصی تأییدشده تمام‌روز کل انتظار آن روز را پوشش می‌دهد؛ مرخصی ساعتی به اندازه ساعت ثبت‌شده از انتظار کم می‌شود.</li>
+      <li>کار در روز غیرکاری (روز بدون شیفت) اضافه کار محسوب می‌شود.</li>
+      <li>روز کاری بدون ثبت و بدون مرخصی = کسری کامل آن روز.</li>
+      <li>رکورد بدون خروج در جمع‌ها نمی‌آید و با نشان «خروج ثبت نشده» نمایش داده می‌شود.</li>
+      <li>روزهای عادی که کارکرد با شیفت برابر است برچسب وضعیت ندارند.</li>
+      <li>کاربر بدون تنظیم: پیش‌فرض شنبه تا پنجشنبه ۰۸:۰۰–۱۶:۰۰.</li>
+    </ul>
+  </div>`;
+}
+
+function Vmon() {
+  const u = selStaff(), r = calc(u, ST.from, ST.to);
+  const rows = STAFF.map(x => ({ u: x, r: calc(x, ST.from, ST.to) }));
+  return `${dBack()}<h2>پایش ساعات کاری</h2>
+    ${rangeCard(r)}
+    ${summaryCard(rows)}
+    ${detailCard(u, r)}
+    ${rulesCard()}
+    ${ST.ae ? aeSheet() : ''}`;
+}
+const dBack = () => `<button class="s bk"${ck('go', 'dash')}>${svg('back')} بازگشت به داشبورد</button>`;
+/* ============ شیت ورود/خروج (همان رفتار فعلی) ============ */
+function aeSheet() {
+  const f = ST.ae;
+  const u = STAFF.find(x => x.id === f.u) || selStaff();
+  return `<div class="ov"${ck('aeClose')}></div><div class="sheet" role="dialog" aria-label="ورود و خروج">
+    <div class="r sp"><b>${f.id ? 'ویرایش' : 'افزودن'} ورود و خروج · ${e(u.name)}</b><button class="s sm"${ck('aeClose')}>بستن</button></div>
+    <label><small>تاریخ</small>${jdi(f.day, 'ae', 'تاریخ ورود/خروج')}</label>
+    <div class="r2">
+      <label><small>ساعت ورود</small><input type="time" value="${f.inn || ''}"${ch('aeSet', 'inn')}></label>
+      <label><small>ساعت خروج (خالی = هنوز خارج نشده)</small><input type="time" value="${f.out || ''}"${ch('aeSet', 'out')}></label>
+    </div>
+    <button class="addbtn" style="width:100%;margin-top:12px"${ck('aeSave')}>ذخیره</button>
+    <small style="display:block;margin-top:6px">این فرم همان فرم فعلی برنامه است؛ فقط تاریخ با چرخ‌دنده شمسی انتخاب می‌شود.</small>
+  </div>`;
+}
+F.aeOpen = id => {
+  const x = id ? ATT.find(r => r.id === id) : null;
+  ST.ae = x
+    ? { id: x.id, u: x.u, day: x.day, inn: hm24(x.in), out: hm24(x.out) }
+    : { id: '', u: ST.staff, day: today(), inn: '', out: '' };
+  render();
+};
+F.aeClose = () => { ST.ae = null; render(); };
+F.aeSet = (v, k) => { if (ST.ae) ST.ae[k] = v; };
+F.aeSave = () => {
+  const f = ST.ae; if (!f) return;
+  const i = toMs(f.day, f.inn), o = toMs(f.day, f.out);
+  if (!i) return toast('ساعت ورود را وارد کنید');
+  if (o && o <= i) return toast('ساعت خروج باید بعد از ورود باشد');
+  if (f.id) {
+    const x = ATT.find(r => r.id === f.id);
+    if (x) { x.day = f.day; x.in = i; x.out = o || 0; }
+  } else {
+    ATT.push({ id: uid(), u: f.u, day: f.day, in: i, out: o || 0 });
+  }
+  ST.ae = null; render(); toast('ذخیره شد');
+};
+F.aeDel = id => {
+  if (!confirm('این ورود/خروج حذف شود؟')) return;
+  const i = ATT.findIndex(r => r.id === id);
+  if (i < 0) return;
+  ATT.splice(i, 1); render(); toast('حذف شد');
+};
+
+/* ============ صفحه ۳: تنظیمات ← کاربران و امنیت ============ */
+const parseNum = v => {
+  const s = en(v).replace(/٫/g, '.').replace(/,/g, '.');
+  const n = parseFloat(s.replace(/[^\d.\-]/g, ''));
+  return Number.isFinite(n) ? n : NaN;
+};
+const chipB = (on, txt, f, ...a) => `<button class="chip${on ? ' on' : ''}"${ck(f, ...a)}>${on ? '✓' : '+'} ${txt}</button>`;
+const zoneTxt = u => (u.zn || []).length ? 'ناحیه ' + u.zn.map(fa).join('، ') : 'بدون ناحیه';
+
+/* یک ردیف فشرده از ویرایشگر ساعات شیفت هفتگی */
+function whRow(u, i) {
+  const segs = whOf(u)[i] || [];
+  if (!segs.length) return `<div class="whr offr">
+    <button type="button" class="dchip"${ck('whTog', u.id, i)}>${WDF[i]}</button>
+    <span class="off">تعطیل</span>
+  </div>`;
+  const ins = [];
+  segs.forEach((s, si) => {
+    ins.push(`<input type="time" value="${s[0]}" aria-label="${WDF[i]} تکه ${fa(si + 1)} شروع"${ch('whTime', u.id, i, si, 0)}>`);
+    ins.push(`<input type="time" value="${s[1]}" aria-label="${WDF[i]} تکه ${fa(si + 1)} پایان"${ch('whTime', u.id, i, si, 1)}>`);
+  });
+  const act = segs.length < 2
+    ? `<button type="button" class="act" aria-label="افزودن تکه دوم"${ck('whAdd', u.id, i)}>+</button>`
+    : `<button type="button" class="act" aria-label="حذف تکه دوم"${ck('whDel', u.id, i)}>×</button>`;
+  return `<div class="whr ${segs.length > 1 ? 'g4' : 'g2'}">
+    <button type="button" class="dchip on"${ck('whTog', u.id, i)}>${WDF[i]}</button>
+    ${ins.join('')}
+    ${act}
+  </div>`;
+}
+
+function usrCards() {
+  return STAFF.map(u => {
+    const open = (ST.uo || {})[u.id], c = { wh: whOf(u) };
+    const nP = Object.keys(PL).filter(k => (u.perm || {})[k]).length + (u.hd ? 1 : 0);
+    return `<div class="ac${open ? ' open' : ''}">
+      <button class="ah"${ck('uOpen', u.id)}><span><b>${e(u.name)}</b> <span class="b${u.hd ? ' w' : ''}">${u.hd ? 'مسئول شیفت' : 'پرسنل'}</span><br>
+        <small>${zoneTxt(u)} · سقف مرخصی ${fa(u.quota || 0)} روز · ${fa(workDayCount(c.wh))} روز · ${faNum(weekMin(c.wh) / 60)} ساعت در هفته</small></span>
+      <span class="r"><span class="b">${fa(nP)} دسترسی</span>${svg('chev')}</span></button>
+      ${open ? `<div class="ab">
+        <div class="wrap">${chipB(u.hd, 'مسئول شیفت', 'uHd', u.id)}${Object.keys(PL).map(k => chipB((u.perm || {})[k], PL[k], 'uPerm', u.id, k)).join('')}</div>
+        <small>ناحیه‌های تاریخ نزدیک</small>
+        <div class="wrap">${[1, 2, 3].map(n => chipB((u.zn || []).includes(n), 'ناحیه ' + fa(n), 'uZn', u.id, n)).join('')}</div>
+        <div class="r2">
+          <label><small>سقف مرخصی سالانه (روز)</small><input inputmode="numeric" value="${fa(u.quota || 0)}"${ch('cfgF', u.id, 'quota')}></label>
+          <label><small>سابقه استفاده (روز)</small><input inputmode="numeric" value="${fa(u.usedBase || 0)}"${ch('cfgF', u.id, 'usedBase')}></label>
+        </div>
+        <div class="wk">
+          <div class="r sp"><b class="t"><span class="ico" style="--c:var(--am)">${svg('cl')}</span>ساعات شیفت هفتگی</b><span class="newtag">جدید</span></div>
+          <div class="whlist">${WDF.map((_, i) => whRow(u, i)).join('')}</div>
+          <small class="hint">«+» = تکه دوم شیفت · روز بدون ساعت = تعطیل</small>
+          <div class="whsum"><small>جمع هفته:</small><b>${faNum(weekMin(c.wh) / 60)} ساعت</b></div>
+          <small class="hint">ساعات کاری برای هر روز هفته جداگانه و حداکثر در دو تکه تعریف می‌شود. فقط مدیر می‌تواند تغییر دهد.</small>
+        </div>
+        <div class="r sp" style="margin-top:8px"><small>نام کاربری: <bdi dir="ltr">${e(u.id)}</bdi></small>
+          <span><button class="s sm"${ck('fake', 'تغییر رمز در پیش‌نمایش غیرفعال است')}>رمز جدید</button> <button class="s sm"${ck('fake', 'غیرفعال‌سازی در پیش‌نمایش غیرفعال است')}>غیرفعال</button></span></div>
+      </div>` : ''}
+    </div>`;
+  }).join('') || '<small>کاربری نیست</small>';
+}
+
+function nuSheet() {
+  return `<div class="ov"${ck('nuClose')}></div><div class="sheet" role="dialog" aria-label="کاربر جدید">
+    <div class="r sp"><b>ساخت کاربر جدید</b><button class="s sm"${ck('nuClose')}>بستن</button></div>
+    <div class="r2"><label><small>نام کاربری انگلیسی</small><input value="" placeholder="مثلاً ali" readonly></label><label><small>نام نمایشی</small><input value="" placeholder="نام و نام خانوادگی" readonly></label></div>
+    <div class="whsum" style="margin:10px 0 4px"><small>ساعات شیفت هفتگی <span class="newtag">جدید</span></small></div>
+    <small>پیش‌فرض: شنبه تا پنجشنبه ۰۸:۰۰–۱۶:۰۰ · ۴۸ ساعت در هفته</small>
+    <small style="display:block;margin-top:6px">در این پیش‌نمایش ساخت کاربر فعال نیست؛ فقط پیش‌فرض ساعات شیفت هفتگی نشان داده می‌شود.</small>
+    <button class="addbtn" style="width:100%;margin-top:12px"${ck('nuClose')}>بستن</button>
+  </div>`;
+}
+
+function Vset() {
+  const st = ST.st || 'u';
+  const tabs = `<div class="tabs3">${[['u', 'کاربران و امنیت'], ['p', 'داروخانه و موجودی'], ['l', 'سابقه تغییرات']].map(([k, l]) => `<button class="${st === k ? 'on' : ''}"${ck('stSet', k)}>${l}</button>`).join('')}</div>`;
+  if (st !== 'u') {
+    return tabs + `<div class="c">${ct('pr', st === 'p' ? 'box' : 'cl', st === 'p' ? 'داروخانه و موجودی' : 'سابقه تغییرات')}
+      <small>این بخش در این پیش‌نمایش تغییری ندارد. برای دیدن تغییر پیشنهادی، تب «کاربران و امنیت» را انتخاب کنید.</small>
+      <div class="r" style="margin-top:6px"><button class="s sm"${ck('stSet', 'u')}>رفتن به کاربران و امنیت</button></div></div>`;
+  }
+  return tabs + `<div class="c">${ct('pr', 'users', 'کاربران و سطح دسترسی', `<button class="addbtn sm"${ck('nuOpen')}>+ کاربر جدید</button>`)}
+    <small>برای ویرایش دسترسی‌ها روی هر کاربر بزنید</small>
+    <div class="acl">${usrCards()}</div>
+    ${note('ساعات کاری هر روز هفته جداگانه و حداکثر در دو تکه قابل ثبت است؛ روز بدون ساعت تعطیل است.')}
+  </div>${ST.nu ? nuSheet() : ''}`;
+}
+
+F.stSet = k => { ST.st = k; render(); };
+F.uOpen = id => { ST.uo = { ...(ST.uo || {}), [id]: !(ST.uo || {})[id] }; render(); };
+F.uHd = id => { const u = STAFF.find(x => x.id === id); if (u) u.hd = u.hd ? 0 : 1; render(); };
+F.uPerm = (id, k) => { const u = STAFF.find(x => x.id === id); if (!u) return; u.perm = { ...(u.perm || {}), [k]: u.perm && u.perm[k] ? 0 : 1 }; render(); };
+F.uZn = (id, n) => { const u = STAFF.find(x => x.id === id); if (!u) return; const a = u.zn || []; u.zn = a.includes(n) ? a.filter(x => x !== n) : [...a, n].sort(); render(); };
+F.cfgF = (v, id, k) => { const u = STAFF.find(x => x.id === id); if (!u) return; const n = parseNum(v); if (Number.isFinite(n) && n >= 0) u[k] = Math.round(n); };
+const whCopy = u => whOf(u).map(s => s.map(x => x.slice()));
+F.whTog = (id, i) => {
+  const u = STAFF.find(x => x.id === id); if (!u) return;
+  const wh = whCopy(u);
+  wh[i] = wh[i] && wh[i].length ? [] : [['08:00', '16:00']];
+  u.wh = wh; render();
+};
+F.whAdd = (id, i) => {
+  const u = STAFF.find(x => x.id === id); if (!u) return;
+  const wh = whCopy(u);
+  if (!wh[i] || !wh[i].length) wh[i] = [['08:00', '16:00']];
+  else if (wh[i].length < 2) wh[i] = [...wh[i], ['16:00', '20:00']];
+  u.wh = wh; render();
+};
+F.whDel = (id, i) => {
+  const u = STAFF.find(x => x.id === id); if (!u) return;
+  const wh = whCopy(u);
+  if (wh[i] && wh[i].length > 1) wh[i] = wh[i].slice(0, 1);
+  u.wh = wh; render();
+};
+F.whTime = (v, id, i, si, ei) => {
+  const u = STAFF.find(x => x.id === id); if (!u) return;
+  const wh = whCopy(u), s = wh[i] && wh[i][si];
+  if (!s) return;
+  const next = s.slice(); next[ei] = v;
+  if (!/^\d{2}:\d{2}$/.test(next[0]) || !/^\d{2}:\d{2}$/.test(next[1])) return render();
+  if (hmMin(next[1]) <= hmMin(next[0])) { toast('ساعت پایان باید بعد از شروع باشد'); return render(); }
+  wh[i][si] = next; u.wh = wh; render();
+};
+F.nuOpen = () => { ST.nu = 1; render(); };
+F.nuClose = () => { ST.nu = 0; render(); };
+
+/* ============ رندر و رویدادها ============ */
+function render() {
+  const body = ST.screen === 'dash' ? Vdash() : ST.screen === 'set' ? Vset() : Vmon();
+  const root = $('app');
+  if (root) root.innerHTML = phoneHead() + body;
+  document.querySelectorAll('#pnav button').forEach(b => {
+    let s = '';
+    try { s = (JSON.parse(b.dataset.a || '[]')[0]) || ''; } catch (_) { }
+    b.classList.toggle('on', s === ST.screen);
+  });
+  document.body.classList.toggle('noguide', !ST.guide);
+  const sw = $('guideSw'); if (sw) sw.checked = ST.guide;
+}
+
+document.addEventListener('click', ev => {
+  const t = ev.target.closest('[data-c]');
+  if (t && !t.disabled) { const f = F[t.dataset.c]; if (f) f(...JSON.parse(t.dataset.a || '[]')); }
+});
+document.addEventListener('change', ev => {
+  const t = ev.target.closest('[data-ch]');
+  if (t) { const f = F[t.dataset.ch]; if (f) f(t.type === 'checkbox' ? t.checked : t.value, ...JSON.parse(t.dataset.a || '[]'), t); }
+});
+
+render();
+</script>
+</body>
+</html>

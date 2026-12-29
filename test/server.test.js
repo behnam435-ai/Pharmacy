@@ -69,6 +69,9 @@ test('فایل ایستا با هدرهای امنیتی و ETag؛ مسیر خط
     assert.equal((await fetch(base + '/_headers')).status, 404);
     assert.equal((await fetch(base + '/%2e%2e/package.json')).status, 404);
     assert.equal((await fetch(base + '/healthz')).status, 200);
+    const ver = await (await fetch(base + '/version')).json();
+    assert.equal(typeof ver.version, 'string');
+    assert.match(ver.version, /^\d+\.\d+\.\d+/);
   } finally { await close(); }
 });
 

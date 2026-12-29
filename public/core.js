@@ -292,7 +292,7 @@ const finInfo = n => {
 };
 /* پیشرفت نواحی تاریخ نزدیک: دوره = هر ۱۴ روز از «شروع گردش». مخرج = اقلام فعال (بدون «تاریخ گذشته»/«اتمام»، با اقلام تازه)؛ صورت = اقلام بررسی‌شده در این دوره + اقلام تازه. دوره‌ی اول (همه تازه) ۱۰۰٪ است. */
 const exPer = iso => { const s = SITE(); return s.rotStart ? Math.floor((dnum(iso || today()) - dnum(s.rotStart)) / 14) : 0; };
-const tsIso = ts => new Date(ts || Date.now()).toISOString().slice(0, 10);
+const tsIso = ts => iso(ts || Date.now());                       // تاریخ محلی (هم‌راستا با today/iso)
 const exAdd = x => x.ap != null ? x.ap : exPer(tsIso(x._ts));           // دوره‌ی افزودن (اقلام قدیمی: دوره‌ی آخرین به‌روزرسانی)
 const exRev = x => x.kp != null ? x.kp : (x.k ? exPer(tsIso(x._ts)) : -1);   // دوره‌ی آخرین مرور
 const exActive = x => !x.st;
@@ -301,9 +301,11 @@ const zProg = z => {
   return { P, n: L.length, d: R.length, p: L.length ? Math.round(R.length / L.length * 100) : 0, add: L.filter(x => exAdd(x) === P).length, exp: all.filter(x => x.st === 'exp' && x.stp === P).length, fin: all.filter(x => x.st === 'fin' && x.stp === P).length };
 };
 /* سفارش‌های ثبت‌شده (کارت جمع‌شونده): برای مدیر (با حذف) و مسئول انبار (فقط مشاهده) */
+const isoOk = s => /^\d{4}-\d{2}-\d{2}$/.test(s || '') && iso(dt(s)) === s ? s : '';   // فقط تاریخ میلادیِ واقعی
+const odDay = o => isoOk(o.day) || (Number.isFinite(o._ts) ? isoOk(iso(o._ts)) : '');
 const odCards = adm => {
   const L = A('od').sort((a, b) => b._ts - a._ts), open = S.odo || {};
-  return L.map(o => `<div class="ac${open[o.id] ? ' open' : ''}"><button class="ah"${ck('odTog', o.id)}><span><b>${e(o.co)}</b><br><small>${fd(o.day)} · مدت چک ${fa(o.days)} روز</small></span><span class="r"><span class="b">${fa(o.items.length)} قلم</span>${svg('chev')}</span></button>
+  return L.map(o => `<div class="ac${open[o.id] ? ' open' : ''}"><button class="ah"${ck('odTog', o.id)}><span><b>${e(o.co)}</b><br><small>${odDay(o) ? fd(odDay(o)) : '—'} · مدت چک ${fa(o.days)} روز</small></span><span class="r"><span class="b">${fa(o.items.length)} قلم</span>${svg('chev')}</span></button>
   ${open[o.id] ? `<div class="ab">${o.items.map(i => `<div class="r sp" style="margin:6px 0"><span>${e(i.n)}${i.t ? `<br><small>${e(i.t)}</small>` : ''}${i.free ? '<br><small>ثبت دستی (در فهرست نبود)</small>' : ''}</span><b>${i.q ? fa(i.q) : '—'}</b></div>`).join('')}${adm ? `<button class="s sm"${ck('odDel', o.id)}>حذف سفارش</button>` : ''}</div>` : ''}</div>`).join('') || '<div class="c"><small>هنوز سفارشی ثبت نشده است</small></div>';
 };
 F.odTog = id => { S.odo = { ...(S.odo || {}), [id]: !(S.odo || {})[id] }; render(); };
@@ -318,7 +320,7 @@ function render(soft) {
   if (soft && S.tab === 'fin' && root.querySelector && root.querySelector('iframe.fin')) return;      // بخش مالی نباید با هر همگام‌سازی از اول بارگذاری شود
   const adm = ME.role === 'admin', cf = CF();
   const tabs = adm ? [['dash', 'داشبورد'], ['tk', 'وظایف'], ['ord', 'سفارش'], ['arp', 'گزارش‌ها'], ['aex', 'تاریخ نزدیک'], ['fin', 'مالی']]
-    : [['home', 'خانه'], ...[...new Set(Object.keys(PL).filter(k => cf.perm && cf.perm[k]).map(k => k === 'lv' ? 'att' : k))].map(k => [TABK[k], PL[k]]), ...(cf.wm && !(cf.perm || {}).sh ? [['sh', 'کسری']] : []), ...(cf.tb ? [['inf', 'اطلاعات']] : [])];   // «مرخصی» داخل تب «حضور» ادغام شده
+    : [['home', 'خانه'], ...[...new Set(Object.keys(PL).filter(k => cf.perm && cf.perm[k]).map(k => k === 'lv' ? 'att' : k))].map(k => [TABK[k], PL[k]]), ...(cf.hd ? [['tk', 'وظایف']] : []), ...(cf.wm && !(cf.perm || {}).sh ? [['sh', 'کسری']] : []), ...(cf.tb ? [['inf', 'اطلاعات']] : [])];   // «مرخصی» داخل تب «حضور» ادغام شده
   const f = TABF[S.tab];
   if (f && !READY[f]) { root.innerHTML = '<div class="c">در حال بارگذاری…</div>'; loadJS(f).then(() => render(), () => { root.innerHTML = '<div class="c">بارگذاری نشد؛ اینترنت را بررسی کنید.</div>'; }); return; }
   const body = V[S.tab](), n = A('nt').filter(x => x.to === ME.id && !x.r).length;

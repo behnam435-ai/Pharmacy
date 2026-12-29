@@ -3,19 +3,13 @@
 
 /* ---------- home ---------- */
 const myTasks = () => A('tk').filter(x => x.to === ME.id && x.d <= today() && (x.st !== 'done' || x.dn === today())).sort((a, b) => a.d < b.d ? -1 : 1);
-const rotZone = () => {
-  const s = SITE(), o = s.rotOrder || [], i = o.indexOf(ME.id);
-  if (i < 0 || !s.rotStart) return 0;
-  const p = Math.floor((dnum(today()) - dnum(s.rotStart)) / 14);
-  return p < 0 ? 0 : ((i + p) % 3) + 1;
-};
 V.home = () => {
-  const L = myTasks().filter(x => x.st !== 'done'), z = rotZone(), cf = CF(), open = (typeof myAtt === 'function' ? myAtt() : A('att').filter(x => x.u === ME.id && x.day === today())).find(x => !x.out);
+  const L = myTasks().filter(x => x.st !== 'done'), cf = CF(), zs = [...new Set((cf.zn || []).map(Number).filter(n => Number.isFinite(n) && n > 0))], open = (typeof myAtt === 'function' ? myAtt() : A('att').filter(x => x.u === ME.id && x.day === today())).find(x => !x.out);
   const tiles = [['att', 'cl', 'حضور و مرخصی', 'pr'], ['rp', 'rep', 'گزارش', 'bl'], ['ex', 'hr', 'تاریخ نزدیک', 'am'], ['sh', 'wn', 'کسری', 'pl']].filter(t => cf.perm && (cf.perm[t[0]] || (t[0] === 'att' && cf.perm.lv)));
   return `<div class="hero"><small>${fw(today())}، ${fd(today())}</small><h2>سلام ${e(ME.name)}</h2><small>${open ? 'از ساعت ' + tm(open.in) + ' در داروخانه هستید' : 'امروز ورود ثبت نشده است'}</small>${cf.perm && cf.perm.att ? `<br><button class="hb"${ck('go', 'att')}>${open ? 'ثبت خروج' : 'ثبت ورود'}</button>` : ''}</div>
   ${tiles.length ? `<div class="tiles">${tiles.map(([k, i, n, c]) => `<button class="tile" style="--c:var(--${c})"${ck('go', k)}><span class="ico">${svg(i)}</span>${n}</button>`).join('')}</div>` : ''}
   <div class="c">${ct('te', 'ok', 'کارت‌های وظیفه')}${L.map(x => `<div style="margin:6px 0"><div class="r sp"><span>${e(x.t)}</span>${x.tr ? '<span class="b w">منتقل‌شده</span>' : ''}<span class="b">${fd(x.d)}</span></div>${x.msg ? `<details><summary>متن پیام</summary>${e(x.msg).replace(/\n/g, '<br>')}</details>` : ''}</div>`).join('') || '<small>وظیفه‌ای ندارید</small>'}</div>
-  ${z ? `<div class="c">${ct('am', 'hr', 'ناحیه نوبتی این دوره')}<b>ناحیه ${fa(z)}</b><br><small>روزانه یک ساعت برای یک بخش از آن</small></div>` : ''}${pwCard()}`;
+  ${zs.length ? `<div class="c">${ct('am', 'hr', 'ناحیه نوبتی این دوره')}<b>${zs.map(n => 'ناحیه ' + fa(n)).join('، ')}</b><br><small>روزانه یک ساعت برای یک بخش از آن</small></div>` : ''}${pwCard()}`;
 };
 
 /* ---------- attendance ---------- */

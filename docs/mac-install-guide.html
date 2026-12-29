@@ -66,10 +66,11 @@ footer{color:var(--mut);font-size:13px;margin-top:30px}
   <a href="#s4">۴. آزمایش خودکار</a>
   <a href="#s5">۵. دیتابیس</a>
   <a href="#s6">۶. اجرا</a>
-  <a href="#s7">۷. گوشی</a>
-  <a href="#s8">۸. فونت</a>
-  <a href="#s9">۹. نگهداری</a>
-  <a href="#s10">۱۰. مشکل‌ها</a>
+  <a href="#s7">۷. VS Code و دیتابیس واقعی</a>
+  <a href="#s8">۸. گوشی</a>
+  <a href="#s9">۹. فونت</a>
+  <a href="#s10">۱۰. نگهداری</a>
+  <a href="#s11">۱۱. مشکل‌ها</a>
 </div>
 
 <div class="note">پیش‌نیاز: مک با macOS معمولی، اینترنت برای نصب Node.js، و فایل <code class="i">pharmacy-merged.zip</code> که فرستاده‌ام (فرض می‌کنم در پوشه‌ی Downloads است). برنامه هیچ پکیج دیگری لازم ندارد.</div>
@@ -173,7 +174,80 @@ footer{color:var(--mut);font-size:13px;margin-top:30px}
 
 <!-- 7 -->
 <section class="card" id="s7">
-<h2><span class="n">۷</span>امتحان از گوشی (روی همان Wi-Fi)</h2>
+<h2><span class="n">۷</span>اجرای اپ با VS Code و تست دیتابیس واقعی (لوکال)</h2>
+<p>این بخش فقط روی <b>کامپیوتر شما (مک)</b> انجام می‌شود؛ هیچ SSH یا سروری در کار نیست. هدف: اجرای همین پوشه با VS Code و تست دیتابیس‌های واقعی <code class="i">newpharmacy.db</code> و <code class="i">newfinance.db</code> بدون دست‌زدن به فایل‌های اصلی.</p>
+<div class="warn">فایل‌های اصلی <code class="i">newpharmacy.db</code> و <code class="i">newfinance.db</code> در پوشه‌ی پروژه فقط مرجع‌اند و نباید بازنویسی شوند. همه‌ی کارها روی یک کپی در <code class="i">~/pharmacy-local-data</code> انجام می‌شود؛ پوشه‌ی <code class="i">data/</code> در این روش استفاده نمی‌شود.</div>
+
+<h3>۱) باز کردن پوشه در VS Code</h3>
+<p>VS Code را باز کنید: <b>File → Open Folder…</b> و پوشه‌ای را انتخاب کنید که فایل <code class="i">package.json</code> در آن است (برای شما همین پوشه‌ی <code class="i">pharmacy-merged</code>). اگر Node نصب نیست، بخش ۲ همین راهنما را انجام دهید. در VS Code از <b>View → Terminal</b> (یا <code class="i">Ctrl + `</code> / <code class="i">Cmd + `</code>) ترمینال داخلی را باز کنید. سپس بررسی کنید نسخه‌ی Node ۲۲٫۱۳ یا بالاتر باشد:</p>
+<div class="code"><div class="bar"><span>ترمینال VS Code</span><button>کپی</button></div><pre>node -v</pre></div>
+<p>اگر ترمینال VS Code داخل پوشه‌ی پروژه نیست (مثلاً <code class="i">package.json</code> را در خروجی <code class="i">ls</code> نمی‌بینید)، اول به پوشه‌ی پروژه بروید. مثلاً:</p>
+<div class="code"><div class="bar"><span>ترمینال VS Code</span><button>کپی</button></div><pre>cd ~/pharmacy-merged</pre></div>
+
+<h3>۲) کپی گرفتن از دیتابیس واقعی (مهم: فایل اصلی را تغییر ندهید)</h3>
+<p>یک پوشه‌ی جدا در Home بسازید و دو فایل را با نام‌هایی که اپ انتظار دارد کپی کنید. این دستورها فرض می‌کنند ترمینال VS Code در همان پوشه‌ی پروژه است (پوشه‌ای که <code class="i">package.json</code> و دو فایل <code class="i">newpharmacy.db</code> و <code class="i">newfinance.db</code> در آن است):</p>
+<div class="code"><div class="bar"><span>ترمینال VS Code</span><button>کپی</button></div><pre>mkdir -p ~/pharmacy-local-data
+cp newpharmacy.db ~/pharmacy-local-data/pharmacy.db
+cp newfinance.db ~/pharmacy-local-data/finance.db</pre></div>
+<p>اپ دنبال فایل‌های <code class="i">pharmacy.db</code> و <code class="i">finance.db</code> می‌گردد، برای همین در مقصد نام‌ها را عوض می‌کنیم. فایل‌های اصلی <code class="i">newpharmacy.db</code> و <code class="i">newfinance.db</code> در پوشه‌ی پروژه فقط مرجع‌اند و نباید بازنویسی شوند؛ پوشه‌ی <code class="i">data/</code> هم در این روش استفاده نمی‌شود.</p>
+
+<h3>۳) اجرای اپ با همان دیتابیس واقعی</h3>
+<div class="code"><div class="bar"><span>ترمینال VS Code</span><button>کپی</button></div><pre>DATA_DIR="$HOME/pharmacy-local-data" PORT=3000 npm start</pre></div>
+<p>باید پیام <code class="i">pharmacy-merged listening on http://127.0.0.1:3000</code> را ببینید. اگر پورت ۳۰۰۰ اشغال بود، به‌جای <code class="i">PORT=3000</code> بگذارید <code class="i">PORT=3100</code> و آدرس <code class="i">http://localhost:3100</code> را باز کنید.</p>
+<div class="note">این دستور فقط از کپی <code class="i">~/pharmacy-local-data</code> استفاده می‌کند، چون مقدار <code class="i">DATA_DIR</code> داده شده است. اگر <code class="i">DATA_DIR</code> را ندهید، برنامه از <code class="i">./data</code> پیش‌فرض استفاده می‌کند؛ پس برای تست دیتابیس واقعی حتماً همین دستور را بزنید. اولین اجرا ممکن است مهاجرت/هوک‌ها را روی همین کپی اجرا کند؛ برای این دو دیتابیس طبق ممیزی سازگاری، مهاجرت معلق صفر است و داده تغییر نمی‌کند.</div>
+
+<h3>۴) باز کردن اپ و ورود</h3>
+<p>در مرورگر <code class="i">http://localhost:3000</code> را باز کنید (در ترمینال VS Code می‌توانید روی آدرس با Ctrl/Cmd + Click بزنید). با همان شناسه و رمز کاربران واقعی وارد شوید.</p>
+<p>اگر رمز مدیر یادتان نیست یا می‌خواهید فقط روی کپی رمز موقت بگذارید، اول فهرست کاربران را ببینید و بعد رمز یکی را عوض کنید:</p>
+<div class="code"><div class="bar"><span>ترمینال VS Code</span><button>کپی</button></div><pre>DATA_DIR="$HOME/pharmacy-local-data" node tools/list-users.mjs
+DATA_DIR="$HOME/pharmacy-local-data" node tools/set-password.mjs USER_ID "TempLock12345"</pre></div>
+<p>در جدول خروجی، ستون «شناسه ورود» را بردارید و به‌جای <code class="i">USER_ID</code> بگذارید. حتماً <code class="i">DATA_DIR="$HOME/pharmacy-local-data"</code> را مقابل دستور بنویسید تا اشتباهاً <code class="i">./data</code> عوض نشود. این دو دستور فقط روی کپی <code class="i">~/pharmacy-local-data</code> کار می‌کنند و به فایل‌های اصلی یا سرور کاری ندارند. نام و شناسه‌ی کاربران واقعی را جایی منتشر نکنید.</p>
+<div class="warn">دستور <code class="i">set-password.mjs</code> رمز کاربر را در همان کپی عوض می‌کند و او را فعال می‌کند؛ رمز موقت را بعداً عوض کنید یا کپی را از نو بسازید.</div>
+
+<h3>۵) چه چیزهایی را تست کنید</h3>
+<ul>
+<li>داشبورد مدیر و تب «مالی» (فقط برای نقش مدیر).</li>
+<li>فروش روزانه و چک‌ها.</li>
+<li>گزارش‌های شبانه.</li>
+<li>کسری/سفارش‌ها و تاریخ نزدیک/امحا.</li>
+<li>وظایف، حضور و غیاب و تنظیمات/کاربران.</li>
+</ul>
+<p>تغییرات محلی فقط در کپی <code class="i">~/pharmacy-local-data</code> می‌مانند و روی دیتابیس اصلی یا سرور اثری ندارند. برای توقف برنامه <b>Control + C</b> را در همان ترمینال VS Code بزنید.</p>
+
+<h3>۶) ریست کردن کپی و پشتیبان‌گیری لوکال</h3>
+<p>اگر می‌خواهید همه‌ی تغییرات تست را دور بریزید و کپی را از نو از فایل‌های اصلی بسازید:</p>
+<div class="code"><div class="bar"><span>ترمینال VS Code</span><button>کپی</button></div><pre>rm -rf ~/pharmacy-local-data
+mkdir -p ~/pharmacy-local-data
+cp newpharmacy.db ~/pharmacy-local-data/pharmacy.db
+cp newfinance.db ~/pharmacy-local-data/finance.db</pre></div>
+<div class="warn"><code class="i">rm -rf</code> فقط پوشه‌ی کپی محلی <code class="i">~/pharmacy-local-data</code> را حذف می‌کند و به فایل‌های اصلی و سرور کاری ندارد؛ قبل از زدن دستور مطمئن شوید مسیر همین است.</div>
+<p>پشتیبان‌گیری از همین کپی محلی (خروجی در <code class="i">~/pharmacy-local-data/backups</code> ذخیره می‌شود):</p>
+<div class="code"><div class="bar"><span>ترمینال VS Code</span><button>کپی</button></div><pre>DATA_DIR="$HOME/pharmacy-local-data" node tools/backup.mjs</pre></div>
+<div class="warn">این پوشه‌ی کپی محلی هرگز به سرور منتقل نشود.</div>
+
+<h3>۷) اختیاری: اجرای اپ با VS Code بدون ترمینال (launch.json)</h3>
+<p>اگر دوست دارید با دکمه‌ی Run/Debug در VS Code اپ را اجرا کنید، می‌توانید فایل <code class="i">.vscode/launch.json</code> را در پوشه‌ی پروژه بسازید. این کار اختیاری است و اجرا از ترمینال کافی است.</p>
+<div class="code"><div class="bar"><span>.vscode/launch.json</span><button>کپی</button></div><pre>{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "type": "node",
+      "request": "launch",
+      "name": "Pharmacy (local data copy)",
+      "program": "${workspaceFolder}/server/index.js",
+      "env": {
+        "DATA_DIR": "${env:HOME}/pharmacy-local-data",
+        "PORT": "3000"
+      }
+    }
+  ]
+}</pre></div>
+<p>این تنظیم همان <code class="i">DATA_DIR="$HOME/pharmacy-local-data"</code> را به برنامه می‌دهد تا فقط از کپی استفاده شود.</p>
+</section>
+
+<!-- 8 -->
+<section class="card" id="s8">
+<h2><span class="n">۸</span>امتحان از گوشی (روی همان Wi-Fi)</h2>
 <p>اول با Control + C برنامه را خاموش کنید، بعد این‌طور روشنش کنید تا از شبکه در دسترس باشد:</p>
 <div class="code"><div class="bar"><span>Terminal</span><button>کپی</button></div><pre>HOST=0.0.0.0 npm start</pre></div>
 <p>آدرس مک را روی شبکه بگیرید (اگر خالی بود، به جای <code class="i">en0</code> بنویسید <code class="i">en1</code>):</p>
@@ -182,21 +256,21 @@ footer{color:var(--mut);font-size:13px;margin-top:30px}
 <div class="warn">روی گوشی آدرس <code class="i">http</code> (بدون دامنه) است. موقعیت مکانی، حالت آفلاین، نصب روی صفحه‌ی اصلی و Web Push کار نمی‌کنند. فقط برای دیدن ظاهر و بخش‌های عادی مناسب است. رمزها هم رمزنگاری نمی‌شوند، پس فقط در شبکه‌ی خانه و با رمز موقت.</div>
 </section>
 
-<!-- 8 -->
-<section class="card" id="s8">
-<h2><span class="n">۸</span>فونت IBM Plex (اختیاری)</h2>
+<!-- 9 -->
+<section class="card" id="s9">
+<h2><span class="n">۹</span>فونت IBM Plex (اختیاری)</h2>
 <p>برنامه آماده‌ی فونت IBM Plex است ولی خودِ فایل‌های فونت داخل zip نیست. با اینترنت یک بار این را بزنید:</p>
 <div class="code"><div class="bar"><span>Terminal</span><button>کپی</button></div><pre>bash tools/fonts.sh</pre></div>
 <p>این اسکریپت فونت را می‌گیرد و خودش بررسی می‌کند که حروف و ارقام فارسی را کامل دارد. اگر پوشش ناقص باشد، نویسه‌های کم را اعلام می‌کند و ادامه ندهید و خبر بدهید. بعدش صفحه را با <b>⌘ + Shift + R</b> دوباره بارگذاری کنید.</p>
 <div class="note">بدون این مرحله، برنامه از فونت فارسی پیش‌فرض مک استفاده می‌کند و درست کار می‌کند.</div>
 </section>
 
-<!-- 9 -->
-<section class="card" id="s9">
-<h2><span class="n">۹</span>نگهداری</h2>
+<!-- 10 -->
+<section class="card" id="s10">
+<h2><span class="n">۱۰</span>نگهداری</h2>
 <h3>پشتیبان‌گیری</h3>
 <div class="code"><div class="bar"><span>Terminal</span><button>کپی</button></div><pre>node tools/backup.mjs</pre></div>
-<p>نسخه‌ها در <code class="i">data/backups</code> ذخیره می‌شوند.</p>
+<p>نسخه‌ها در <code class="i">data/backups</code> ذخیره می‌شوند. برای پشتیبان‌گیری از کپی دیتابیس واقعی (بخش ۷) به‌جای آن بزنید: <code class="i">DATA_DIR="$HOME/pharmacy-local-data" node tools/backup.mjs</code> که در <code class="i">~/pharmacy-local-data/backups</code> ذخیره می‌شود.</p>
 <h3>بازنشانی رمز یک کاربر</h3>
 <p>به جای <code class="i">admin</code> نام کاربری و به جای رمز، رمز جدید (حداقل ۸ کاراکتر) را بنویسید:</p>
 <div class="code"><div class="bar"><span>Terminal</span><button>کپی</button></div><pre>node tools/set-password.mjs admin "NewPassword123"</pre></div>
@@ -204,21 +278,26 @@ footer{color:var(--mut);font-size:13px;margin-top:30px}
 <div class="warn">این کار همه‌ی داده‌ی داخل برنامه‌ی مک را پاک می‌کند (نه اپ‌های قدیمی روی Cloudflare را). اول اگر لازم است پشتیبان بگیرید.</div>
 <div class="code"><div class="bar"><span>Terminal</span><button>کپی</button></div><pre>rm -rf data</pre></div>
 <h3>به‌روزرسانی برنامه</h3>
-<p>نسخه‌ی جدید zip را در Downloads بگذارید و دوباره دستور بخش ۳ را بزنید. پوشه‌ی <code class="i">data</code> داخل zip نیست، پس داده‌هایتان دست نمی‌خورد.</p>
+<p>این‌ها قدم‌های <b>محلی روی مک</b> هستند، نه SSH یا سرور. نسخه‌ی جدید zip را در Downloads بگذارید و دوباره دستور بخش ۳ (باز کردن zip) را بزنید. zip پوشه‌ی <code class="i">data/</code> را در خود ندارد، پس داده‌های <code class="i">data/</code> دست نمی‌خورند؛ پوشه‌ی <code class="i">~/pharmacy-local-data</code> هم بیرون از پوشه‌ی پروژه است و دست‌نخورده می‌ماند. اگر خواستید، قبلش از کپی محلی پشتیبان بگیرید: <code class="i">DATA_DIR="$HOME/pharmacy-local-data" node tools/backup.mjs</code>.</p>
+<div class="warn">روی مک برای استفاده‌ی محلی <code class="i">bash deploy/install.sh</code> یا <code class="i">bash deploy/migrate.sh</code> را اجرا نکنید؛ این اسکریپت‌ها برای سرور لینوکسی هستند. برای به‌روزرسانی روی سرور، راهنمای <a href="vps-guide.html">راه‌اندازی روی VPS</a> را ببینید.</div>
 </section>
 
-<!-- 10 -->
-<section class="card" id="s10">
-<h2><span class="n">۱۰</span>اگر مشکلی پیش آمد</h2>
+<!-- 11 -->
+<section class="card" id="s11">
+<h2><span class="n">۱۱</span>اگر مشکلی پیش آمد</h2>
 <table>
 <thead><tr><th>پیام یا نشانه</th><th>کار</th></tr></thead>
 <tbody>
 <tr><td><code class="i">command not found: node</code></td><td>Node نصب نشده یا Terminal بعد از نصب بسته و باز نشده. بخش ۲ را انجام دهید.</td></tr>
 <tr><td><code class="i">ERR_UNKNOWN_BUILTIN_MODULE: node:sqlite</code></td><td>نسخه‌ی Node قدیمی است. باید ۲۲٫۱۳ یا بالاتر باشد (<code class="i">node -v</code>).</td></tr>
-<tr><td><code class="i">EADDRINUSE</code> (پورت اشغال است)</td><td>برنامه از قبل روشن است یا برنامه‌ی دیگری از پورت ۳۰۰۰ استفاده می‌کند. بزنید <code class="i">pkill -f "node server/index.js"</code> یا با پورت دیگر اجرا کنید: <code class="i">PORT=3100 npm start</code> و آدرس را <code class="i">localhost:3100</code> بزنید.</td></tr>
+<tr><td><code class="i">EADDRINUSE</code> (پورت اشغال است)</td><td>برنامه از قبل روشن است یا برنامه‌ی دیگری از پورت ۳۰۰۰ استفاده می‌کند. بزنید <code class="i">pkill -f "node server/index.js"</code> یا با پورت دیگر اجرا کنید: <code class="i">PORT=3100 npm start</code> و آدرس را <code class="i">localhost:3100</code> بزنید. برای دیتابیس واقعی: <code class="i">PORT=3100 DATA_DIR="$HOME/pharmacy-local-data" npm start</code>.</td></tr>
 <tr><td><code class="i">Permission denied</code></td><td>پوشه‌ی برنامه را در Desktop/Documents یا Home بگذارید و دوباره امتحان کنید. اگر Terminal اجازه‌ی دسترسی به Downloads خواست، «Allow» بزنید.</td></tr>
+<tr><td><code class="i">Cannot find module</code> یا باز شدن داده‌ی اشتباه/قدیمی</td><td>مطمئن شوید <code class="i">DATA_DIR="$HOME/pharmacy-local-data"</code> در دستور هست و دستور دقیقاً مطابق بخش ۷ زده شده. اگر <code class="i">DATA_DIR</code> ندهید، برنامه از <code class="i">./data</code> پیش‌فرض استفاده می‌کند. همچنین بررسی کنید ترمینال VS Code در پوشه‌ای باشد که <code class="i">package.json</code> و <code class="i">server/</code> در آن است (اگر نیست، اول <code class="i">cd ~/pharmacy-merged</code>).</td></tr>
+<tr><td><code class="i">EACCES</code> یا خطای دسترسی برای <code class="i">~/pharmacy-local-data</code></td><td>بررسی کنید مسیر Home وجود دارد و قابل نوشتن است؛ دوباره <code class="i">mkdir -p ~/pharmacy-local-data</code> را بزنید و دستور کپی بخش ۷ را از نو اجرا کنید.</td></tr>
+<tr><td>می‌خواهید کپی دیتابیس واقعی را به حالت اول برگردانید</td><td>بخش ۷ (ریست کردن کپی) را اجرا کنید: <code class="i">rm -rf ~/pharmacy-local-data</code> و سپس کپی دوباره از <code class="i">newpharmacy.db</code> و <code class="i">newfinance.db</code>. فایل‌های اصلی و سرور دست نمی‌خورند.</td></tr>
+<tr><td>ترمینال VS Code در پوشه‌ی پروژه نیست (<code class="i">package.json</code> پیدا نمی‌شود)</td><td>اول به پوشه‌ی پروژه بروید، مثلاً <code class="i">cd ~/pharmacy-merged</code>، بعد دستورهای <code class="i">cp newpharmacy.db ...</code> را بزنید.</td></tr>
 <tr><td>هشدار <code class="i">SQLite is an experimental feature</code></td><td>مشکلی نیست؛ هشدار معمولی Node است.</td></tr>
-<tr><td>ورود با رمز درست جواب نمی‌دهد</td><td>رمز را با دستور «بازنشانی رمز» در بخش ۹ عوض کنید. بعد از چند بار تلاش ناموفق پشت‌سرهم، ورود چند دقیقه قفل می‌شود.</td></tr>
+<tr><td>ورود با رمز درست جواب نمی‌دهد</td><td>رمز را با دستور «بازنشانی رمز» در بخش ۱۰ عوض کنید. بعد از چند بار تلاش ناموفق پشت‌سرهم، ورود چند دقیقه قفل می‌شود.</td></tr>
 <tr><td>صفحه باز می‌شود ولی تغییرات قدیمی را نشان می‌دهد</td><td>مرورگر نسخه‌ی قدیمی را نگه داشته. <b>⌘ + Shift + R</b> بزنید.</td></tr>
 <tr><td>تب «مالی» خالی است یا ۴۰۳ می‌دهد</td><td>این تب فقط برای کاربر با نقش «مدیر» است. با کاربر مدیر وارد شوید.</td></tr>
 </tbody>
@@ -226,7 +305,7 @@ footer{color:var(--mut);font-size:13px;margin-top:30px}
 <div class="note">اگر چیزی اینجا نبود، متن کامل خطا را (از Terminal کپی کنید) بفرستید تا بررسی کنم.</div>
 </section>
 
-<footer>این برنامه روی Node.js 22 آزموده شده؛ اجرای نهایی روی سرور (VPS) در راهنمای جدا آمده است.</footer>
+<footer>این برنامه روی Node.js 22 آزموده شده؛ اجرای نهایی روی سرور (VPS) در <a href="vps-guide.html">راهنمای راه‌اندازی روی VPS</a> آمده است.</footer>
 </div>
 
 <script>

@@ -1,5 +1,6 @@
 // ساخت سرور: مسیریابی /api/fin/* (مالی، فقط مدیر) و /api/* (داروخانه من) و فایل‌های ایستا.
 import http from 'node:http';
+import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { openAll } from './db.js';
@@ -49,6 +50,18 @@ async function pharmacyWithHooks(request, pathname, dbs, ctx) {
 }
 
 const jres = (status, o) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
+// نسخهٔ در حال اجرا: version از package.json و commit از RELEASE.json (نوشته‌شده هنگام استقرار) یا متغیر محیطی APP_COMMIT.
+function readReleaseInfo() {
+  const info = { version: null, commit: null };
+  try { info.version = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version || null; } catch {}
+  try {
+    const r = JSON.parse(readFileSync(new URL('../RELEASE.json', import.meta.url), 'utf8'));
+    if (r.version) info.version = r.version;
+    if (r.commit) info.commit = r.commit;
+  } catch {}
+  if (process.env.APP_COMMIT) info.commit = process.env.APP_COMMIT;
+  return info;
+}
 // /api/wp/key (کلید عمومی)، /api/wp/sub (ثبت اشتراک این دستگاه)، /api/wp/unsub (خروج دستگاه)
 async function webPushApi(request, pathname, dbs, ctx) {
   const me = await auth(request, dbs.pharmacy);
@@ -67,6 +80,7 @@ export function createApp({ dataDir, publicDir = fileURLToPath(new URL('../publi
   const dbs = openAll(resolve(dataDir));
   const ctx = { vapid: loadVapid(resolve(dataDir)), allowHttp: pushAllowHttp, fetchImpl: pushFetch, subject: vapidSubject };
   const serve = makeStatic(resolve(publicDir));
+  const release = readReleaseInfo();
 
   const server = http.createServer(async (req, res) => {
     const head = req.method === 'HEAD';
@@ -76,6 +90,7 @@ export function createApp({ dataDir, publicDir = fileURLToPath(new URL('../publi
         await dbs.pharmacy.prepare('SELECT 1').first();
         return sendResponse(res, new Response('ok'), { head });
       }
+      if (pathname === '/version') return sendResponse(res, jres(200, release), { head });
       if (pathname.startsWith('/api/')) {
         const request = await toRequest(req, { trustProxy });
         if (pathname.startsWith('/api/fin/')) {

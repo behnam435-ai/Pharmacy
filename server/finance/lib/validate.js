@@ -84,7 +84,35 @@ export const SETTING_DEFAULTS = {
   heavy_day_multiple: 3,
   overstock_factor: 4,            // مازاد = موجودی بیشتر از این ضریب × فروش سه‌ماهه
   monthly_limit: null,            // سقف تکی چک برای همه‌ی ماه‌ها (تومان)؛ اگر خالی باشد سقف‌های قدیمیِ ماه‌به‌ماه خوانده می‌شود
+  recurring: { rent: [], salary: [] }, // پرداخت‌های ماهانهٔ تکرارشونده؛ هر نوع [{ amount, day, from }] با نسخه‌های صعودی
 };
+
+const MONTH_KEY_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
+
+function validateRecurring(v) {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) throw new ApiError(400, 'تنظیم پرداخت‌های ماهانه نامعتبر است.', 'bad_recurring');
+  for (const k of Object.keys(v)) {
+    if (k !== 'rent' && k !== 'salary') throw new ApiError(400, 'نوع پرداخت ماهانه ناشناخته است.', 'bad_recurring');
+  }
+  const out = {};
+  for (const [type, label] of [['rent', 'اجاره'], ['salary', 'حقوق']]) {
+    const list = v[type] == null ? [] : v[type];
+    if (!Array.isArray(list) || list.length > 240) throw new ApiError(400, `فهرست ${label} نامعتبر است.`, 'bad_recurring');
+    const seen = new Set();
+    const rows = list.map((x) => {
+      if (!x || typeof x !== 'object' || Array.isArray(x)) throw new ApiError(400, `نسخهٔ ${label} نامعتبر است.`, 'bad_recurring');
+      const amount = reqInt(x.amount, `مبلغ ${label}`, { min: 1, max: MAX_AMOUNT });
+      const day = reqInt(x.day, `روز ${label}`, { min: 1, max: 31 });
+      if (typeof x.from !== 'string' || !MONTH_KEY_RE.test(x.from)) throw new ApiError(400, `ماه شروع ${label} نامعتبر است.`, 'bad_recurring');
+      if (seen.has(x.from)) throw new ApiError(400, `ماه شروع تکراری در ${label} وجود دارد.`, 'bad_recurring');
+      seen.add(x.from);
+      return { amount, day, from: x.from };
+    });
+    rows.sort((a, b) => (a.from < b.from ? -1 : a.from > b.from ? 1 : 0));
+    out[type] = rows;
+  }
+  return out;
+}
 
 const SETTING_RULES = {
   deposit_ratio: (v) => (v === null ? null : reqInt(v, 'درصد واریزی', { min: 0, max: 100 })),
@@ -103,6 +131,7 @@ const SETTING_RULES = {
   heavy_day_multiple: (v) => reqInt(v, 'ضریب روز سنگین', { min: 1, max: 100 }),
   overstock_factor: (v) => reqInt(v, 'ضریب مازاد', { min: 1, max: 50 }),
   monthly_limit: (v) => (v === null ? null : reqInt(v, 'سقف ماهانه', { min: 0, max: MAX_AMOUNT })),
+  recurring: validateRecurring,
 };
 
 export function validateSettingsPatch(patch) {

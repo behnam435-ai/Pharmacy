@@ -354,6 +354,149 @@ test('تعطیل رسمی روی پیش‌بینی اثر می‌گذارد (چ�
   assert.equal(d26.outflow, 50 * M);
 });
 
+// ---------- موجودی امروز، پرداخت‌های ماهانه ----------
+test('داشبورد: موجودی فعلی = پیش‌بینی امروز؛ کلیدهای قدیمی حذف شده‌اند', async () => {
+  const c = ctx();
+  const empty = await api(c, 'dashboard', {});
+  assert.equal(empty.balance_today, null);
+
+  await seedHealthy(c, { balance: 100 * M });
+  const d = await api(c, 'dashboard', {});
+  assert.equal(d.balance.amount, 100 * M); // فیلد قبلی برای سازگاری می‌ماند
+  assert.deepEqual(d.balance_today, { amount: 100 * M, date: '2026-11-22', source: 'forecast', estimated: false });
+  assert.equal(d.end_of_month_balance, undefined);
+  assert.equal(d.future_deposits, undefined);
+
+  // چک امروز قبل از ساعت قطع → موجودی امروز کم می‌شود
+  await api(c, 'checks.save', { payee: 'الف', amount: 30 * M, due_date: '2026-11-22' });
+  const d2 = await api(c, 'dashboard', {});
+  assert.deepEqual(d2.balance_today, { amount: 70 * M, date: '2026-11-22', source: 'forecast', estimated: false });
+});
+
+test('پرداخت ماهانه: ذخیره، اعتبارسنجی و نسخه‌بندی ماهانه', async () => {
+  const c = ctx();
+  await rejects(api(c, 'recurring.save', { type: 'tax', amount: 10 * M, day: 1 }), 'bad_type');
+  await rejects(api(c, 'recurring.save', { type: 'rent', amount: 0, day: 1 }));
+  await rejects(api(c, 'recurring.save', { type: 'rent', amount: -5, day: 1 }));
+  await rejects(api(c, 'recurring.save', { type: 'rent', amount: 1.5, day: 1 }));
+  await rejects(api(c, 'recurring.save', { type: 'rent', amount: 'abc', day: 1 }));
+  await rejects(api(c, 'recurring.save', { type: 'rent', amount: 1e15, day: 1 }));
+  await rejects(api(c, 'recurring.save', { type: 'rent', amount: 10 * M, day: 0 }));
+  await rejects(api(c, 'recurring.save', { type: 'rent', amount: 10 * M, day: 32 }));
+  await rejects(api(c, 'recurring.save', { type: 'rent', amount: 10 * M, day: 1.5 }));
+  await rejects(api(c, 'settings.save', { settings: { recurring: { rent: [{ amount: 10 * M, day: 1, from: '1405-13' }] } } }));
+  await rejects(api(c, 'settings.save', { settings: { recurring: { rent: [
+    { amount: 10 * M, day: 1, from: '1405-09' }, { amount: 20 * M, day: 2, from: '1405-09' },
+  ] } } }));
+
+  // ویرایش همان ماه: نسخهٔ همان from جایگزین می‌شود
+  await api(c, 'recurring.save', { type: 'rent', amount: 50 * M, day: 3 }); // ۱۴۰۵/۰۹
+  const same = await api(c, 'recurring.save', { type: 'rent', amount: 60 * M, day: 5 });
+  assert.deepEqual(same.recurring.rent, [{ amount: 60 * M, day: 5, from: '1405-09' }]);
+  assert.deepEqual(same.recurring.salary, []);
+
+  // ماه بعد: نسخهٔ جدید اضافه می‌شود و ماه گذشته دست‌نخورده می‌ماند
+  const next = ctx(c.db, { now: () => new Date('2026-12-22T05:30:00Z') }); // ۱۴۰۵/۱۰/۰۱
+  const r3 = await api(next, 'recurring.save', { type: 'rent', amount: 75 * M, day: 7 });
+  assert.deepEqual(r3.recurring.rent, [
+    { amount: 60 * M, day: 5, from: '1405-09' },
+    { amount: 75 * M, day: 7, from: '1405-10' },
+  ]);
+  const cal9 = await api(c, 'calendar', { jy: 1405, jm: 9 });
+  const d5 = cal9.days.find((x) => x.jd === 5);
+  assert.equal(d5.date, '2026-11-26');
+  assert.equal(d5.recurring_count, 1);
+  assert.equal(d5.recurring_total, 60 * M); // مبلغ قدیمی ماه گذشته
+  assert.equal(d5.recurring[0].label, 'اجاره');
+  assert.equal(d5.checks_count, 0);
+  assert.equal(cal9.month_total, 60 * M);
+  const cal10 = await api(c, 'calendar', { jy: 1405, jm: 10 });
+  assert.equal(cal10.days.find((x) => x.jd === 7).recurring_total, 75 * M);
+  assert.equal(cal10.month_total, 75 * M);
+  // ماه قبل از اولین نسخه چیزی ندارد
+  const cal8 = await api(c, 'calendar', { jy: 1405, jm: 8 });
+  assert.equal(cal8.days.reduce((a, x) => a + x.recurring_count, 0), 0);
+});
+
+test('پرداخت ماهانه: داشبورد، هشدار سقف و بررسی چک را شامل می‌شود', async () => {
+  const c = ctx();
+  await seedHealthy(c, { balance: 100 * M });
+  await api(c, 'recurring.save', { type: 'rent', amount: 50 * M, day: 1 }); // ۱ آذر = امروز
+  await api(c, 'recurring.save', { type: 'salary', amount: 30 * M, day: 5 }); // ۵ آذر
+
+  const d = await api(c, 'dashboard', {});
+  assert.equal(d.balance_today.amount, 50 * M); // ۱۰۰ − ۵۰ اجارهٔ امروز
+  assert.equal(d.checks_next7.total, 80 * M);
+  assert.equal(d.checks_this_month.total, 80 * M);
+  assert.equal(d.checks_next_month.total, 80 * M);
+  assert.equal(d.future_obligations, 13 * 80 * M); // ماه جاری تا +۱۲ ماه
+
+  // هشدار سقف ماهانه با احتساب پرداخت‌های ماهانه
+  await api(c, 'checks.save', { payee: 'الف', amount: 30 * M, due_date: '2026-11-24' });
+  await api(c, 'limits.save', { jy: 1405, jm: 9, amount: 100 * M });
+  const over = await api(c, 'dashboard', {});
+  assert.equal(over.checks_this_month.total, 110 * M);
+  assert.ok(over.alerts.some((a) => a.code === 'over_limit' && a.level === 'red'));
+
+  // بررسی چک جدید: سقف و موجودی روز کسر شامل پرداخت ماهانه است
+  const ev = await api(c, 'checks.evaluate', { amount: 10 * M, due_date: '2026-11-25' });
+  assert.equal(ev.limit.monthKey, '1405-09');
+  assert.equal(ev.limit.before, 110 * M); // ۵۰ اجاره + ۳۰ حقوق + ۳۰ چک
+  assert.equal(ev.limit.after, 120 * M);
+  assert.equal(ev.limit.exceeded, true);
+});
+
+test('تقویم: روز ۳۱ در ماه ۳۰روزه به اول ماه بعد منتقل می‌شود و در جمع ماه می‌آید', async () => {
+  const c = ctx();
+  await seedHealthy(c, { balance: 100 * M });
+  await api(c, 'recurring.save', { type: 'salary', amount: 40 * M, day: 31 }); // آذر ۳۰روزه → ۱ دی
+  const cal9 = await api(c, 'calendar', { jy: 1405, jm: 9 });
+  assert.equal(cal9.days.reduce((a, x) => a + x.recurring_count, 0), 0);
+  assert.equal(cal9.month_total, 0);
+  const cal10 = await api(c, 'calendar', { jy: 1405, jm: 10 });
+  const d1 = cal10.days[0];
+  assert.equal(d1.date, '2026-12-22'); // ۱ دی ۱۴۰۵
+  assert.equal(d1.recurring_count, 1);
+  assert.equal(d1.recurring_total, 40 * M);
+  assert.equal(d1.recurring[0].label, 'حقوق');
+  assert.equal(d1.checks_count, 0);
+  assert.equal(cal10.month_total, 40 * M);
+
+  // چک‌ها همچنان جدا از پرداخت ماهانه‌اند اما جمع ماه هر دو را دارد
+  await api(c, 'checks.save', { payee: 'الف', amount: 10 * M, due_date: '2026-12-22' });
+  const cal10b = await api(c, 'calendar', { jy: 1405, jm: 10 });
+  assert.equal(cal10b.days[0].checks_count, 1);
+  assert.equal(cal10b.days[0].checks_total, 10 * M);
+  assert.equal(cal10b.days[0].recurring_total, 40 * M);
+  assert.equal(cal10b.month_total, 50 * M);
+});
+
+test('تقویم: رخداد سرریزشده از ماه +۱۲ در ماه +۱۳ دیده می‌شود و +۱۴ خالی است', async () => {
+  const now = new Date('2026-09-23T05:30:00Z'); // ۱۴۰۵/۰۷/۰۱
+  const c = ctx(makeDb(), { now: () => now });
+  await api(c, 'balance.set', { balance: 100 * M });
+  await api(c, 'recurring.save', { type: 'salary', amount: 40 * M, day: 31 }); // ماه ۳۰روزه → روز ۱ ماه بعد
+
+  // جاری+۱۲ = مهر ۱۴۰۶ (۳۰ روزه): روز ۳۱ به ۱ آبان ۱۴۰۶ (جاری+۱۳) منتقل می‌شود
+  const cal12 = await api(c, 'calendar', { jy: 1406, jm: 7 });
+  assert.equal(cal12.days.reduce((a, x) => a + x.recurring_count, 0), 0);
+  assert.equal(cal12.month_total, 0);
+
+  const cal13 = await api(c, 'calendar', { jy: 1406, jm: 8 });
+  const d1 = cal13.days[0];
+  assert.equal(d1.jd, 1);
+  assert.equal(d1.date, '2027-10-23'); // ۱ آبان ۱۴۰۶
+  assert.equal(d1.recurring_count, 1);
+  assert.equal(d1.recurring_total, 40 * M);
+  assert.equal(d1.recurring[0].label, 'حقوق');
+  assert.equal(cal13.month_total, 40 * M);
+
+  // جاری+۱۴ خالی است (تولید رخداد از +۱۲ فراتر نمی‌رود)
+  const cal14 = await api(c, 'calendar', { jy: 1406, jm: 9 });
+  assert.equal(cal14.days.reduce((a, x) => a + x.recurring_count, 0), 0);
+  assert.equal(cal14.month_total, 0);
+});
+
 // ---------- پشتیبان ----------
 test('پشتیبان: خروجی، بازیابی روی دیتابیس تازه، ماندگاری', async () => {
   const c1 = ctx();
@@ -372,6 +515,27 @@ test('پشتیبان: خروجی، بازیابی روی دیتابیس تازه
   assert.deepEqual(dash2, dash1);
   assert.equal((await api(c2, 'checks.list', {})).checks[0].description, 'یادداشت');
   assert.equal((await api(c2, 'limits.list', { jy: 1405 })).limits[0].limit_amount, 500 * M);
+});
+
+test('پشتیبان: تنظیم پرداخت‌های ماهانه حفظ می‌شود', async () => {
+  const c1 = ctx();
+  await api(c1, 'recurring.save', { type: 'rent', amount: 50 * M, day: 3 });
+  const c1b = ctx(c1.db, { now: () => new Date('2026-12-22T05:30:00Z') });
+  await api(c1b, 'recurring.save', { type: 'rent', amount: 70 * M, day: 7 });
+  const file = JSON.parse(JSON.stringify(await api(c1, 'backup.export', {})));
+  assert.ok(file.settings.some((s) => s.key === 'recurring'));
+
+  const c2 = ctx();
+  await api(c2, 'backup.import', { data: file, confirm: true });
+  const s2 = (await api(c2, 'settings.get', {})).settings;
+  assert.deepEqual(s2.recurring.rent, [
+    { amount: 50 * M, day: 3, from: '1405-09' },
+    { amount: 70 * M, day: 7, from: '1405-10' },
+  ]);
+  assert.deepEqual(s2.recurring.salary, []);
+  // تقویم ماه گذشته پس از بازیابی همان مبلغ قدیمی را نشان می‌دهد
+  const cal9 = await api(c2, 'calendar', { jy: 1405, jm: 9 });
+  assert.equal(cal9.days.find((x) => x.jd === 3).recurring_total, 50 * M);
 });
 
 test('پشتیبان خراب: رد می‌شود و داده‌های فعلی دست‌نخورده می‌ماند', async () => {

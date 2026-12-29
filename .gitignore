@@ -1,5 +1,28 @@
+# Dependencies
+node_modules/
+
+# Local data, databases, backups, and secrets — NEVER commit
 data/
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
 *.sql
 !db/**/*.sql
-node_modules/
+backups/
 staff-passwords.txt
+.env
+.env.*
+!.env.example
+deploy/pharmacy-merged.env.local
+vapid.json
+*.pem
+*.key
+RELEASE.json
+
+# Local archives / logs / OS
+*.tar.gz
+*.log
+.DS_Store
+Thumbs.db

@@ -325,11 +325,66 @@ test('وظیفه‌ی هفتگی جدید: الگو ساخته می‌شود (ن
   run(`F.tkOpen(); F.tfTo('sama'); F.tfSet('نظافت', 't'); F.tfSet('weekly', 'rep'); F.tkSave();`);
   assert.equal(run("A('tt').length"), 1);
   assert.equal(run("A('tk').length"), 0);
+  const start = run("A('tt')[0].start");
+  run(`S.sel_tk = '${start}'`);
   assert.match(run('V.tk()'), /وظایف هفتگی تکرارشونده/);
   doc(run, 'tk', 'inst1', { t: 'نظافت', to: 'sama', d: run('today()'), rep: 'weekly', st: 'open', tpl: 'x' });
   run("F.ttDel(A('tt')[0].id)");
   assert.equal(run("A('tt').length"), 0);
   assert.equal(run("A('tk').length"), 1);
+});
+
+test('وظایف هفتگی تکرارشونده: نمایش فقط در روزهای هم‌روز هفته از تاریخ شروع (و حفظ نمونه‌های واقعی)', () => {
+  const { run } = load();
+  setup(run, { id: 'admin', name: 'دکتر', role: 'admin' });
+  const start = '2026-03-21';                                                    // شنبه
+  doc(run, 'tt', 'tpl_sat', { t: 'نظافت هفتگی', msg: '', to: 'sama', start, rep: 'weekly', act: 1 });
+  doc(run, 'tt', 'tpl_bad', { t: 'خراب', msg: '', to: 'navid', start: 'invalid-date', rep: 'weekly', act: 1 });
+  doc(run, 'tt', 'tpl_miss', { t: 'بی‌تاریخ', msg: '', to: 'navid', rep: 'weekly', act: 1 });
+  doc(run, 'tk', 'k_sun', { t: 'کار یکشنبه', msg: '', to: 'navid', d: '2026-03-22', rep: 'once', st: 'open' });
+  doc(run, 'tk', 'k_sat', { t: 'کار شنبه', msg: '', to: 'sama', d: start, rep: 'once', st: 'open' });
+
+  // روز غیرهم‌روز هفته: بلوک نباید رندر شود ولی کارت واقعی روز نمایش داده می‌شود
+  run(`S.sel_tk = '2026-03-22'`);
+  let html = run('V.tk()');
+  assert.ok(!html.includes('وظایف هفتگی تکرارشونده'));
+  assert.ok(!html.includes('نظافت هفتگی'));
+  assert.match(html, />کار یکشنبه</);
+
+  // یک هفته قبل از start (هم‌روز هفته ولی قبل از start): نباید نمایش داده شود
+  run(`S.sel_tk = '2026-03-14'`);
+  html = run('V.tk()');
+  assert.ok(!html.includes('وظایف هفتگی تکرارشونده'));
+  assert.ok(!html.includes('نظافت هفتگی'));
+
+  // روز شروع (start)، start+7، start+14: بلوک + متن توضیحی + دکمه‌های فعال/حذف نمایش داده می‌شوند؛ الگوهای با start نامعتبر حذف می‌شوند
+  for (const d of ['2026-03-21', '2026-03-28', '2026-04-04']) {
+    run(`S.sel_tk = '${d}'`);
+    html = run('V.tk()');
+    assert.match(html, /وظایف هفتگی تکرارشونده/);
+    assert.match(html, /نمونهٔ هر هفته خودکار و مستقل در کارت وظایف کاربر ساخته می‌شود/);
+    assert.match(html, /نظافت هفتگی/);
+    assert.match(html, /data-c="ttAct"/);
+    assert.match(html, /data-c="ttDel"/);
+    assert.ok(!html.includes('خراب') && !html.includes('بی‌تاریخ'));
+  }
+  run(`S.sel_tk = '${start}'`);
+  assert.match(run('V.tk()'), />کار شنبه</);
+
+  // الگوی غیرفعال (act: 0) در روز تکرارش همچنان نمایش داده می‌شود تا مدیر بتواند دوباره فعال کند
+  run("F.ttAct('tpl_sat', 0)");
+  assert.equal(run("G('tt', 'tpl_sat').act"), 0);
+  html = run('V.tk()');
+  assert.match(html, /وظایف هفتگی تکرارشونده/);
+  assert.match(html, /نظافت هفتگی/);
+  assert.match(html, /غیرفعال/);
+  assert.match(html, /فعال‌سازی/);
+  assert.match(html, /data-c="ttAct"/);
+  assert.match(html, /data-c="ttDel"/);
+
+  // در روز غیرمرتبط با الگوی غیرفعال هم نمایش داده نمی‌شود
+  run(`S.sel_tk = '2026-03-29'`);
+  assert.ok(!run('V.tk()').includes('وظایف هفتگی تکرارشونده'));
 });
 
 test('داشبورد مدیر (طرح جدید): اعداد از داده‌ی واقعی؛ پیشرفت ناحیه = بررسی‌شده ÷ کل؛ فعالیت‌ها از سابقه‌ی عملیات (نه ورود)', () => {

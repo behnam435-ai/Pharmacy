@@ -313,8 +313,20 @@ const tkSheet = () => {
   <label><small>تکرار</small><select${ch('tfSet', 'rep')}>${(ME.role === 'admin' ? Object.keys(REPN) : ['once']).map(k => `<option value="${k}"${f.rep === k ? ' selected' : ''}>${REPN[k]}</option>`).join('')}</select></label>
   <button class="addbtn"${ck('tkSave')}>ثبت و ارسال وظیفه</button></div>`;
 };
+const tkDayNum = s => {
+  if (typeof s !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return NaN;
+  const [y, m, d] = s.split('-').map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  return dt.getUTCFullYear() === y && dt.getUTCMonth() === m - 1 && dt.getUTCDate() === d ? Math.round(dt.getTime() / DAY) : NaN;
+};
+const isRecurrenceDay = (startIso, dayIso) => {
+  const s = tkDayNum(startIso), d = tkDayNum(dayIso);
+  if (Number.isNaN(s) || Number.isNaN(d)) return false;
+  const diff = d - s;
+  return diff >= 0 && diff % 7 === 0;
+};
 V.tk = () => {
-  const t = today(), day = S.sel_tk || t, who = S.tkw || '', TT = A('tt').sort((a, b) => a._ts - b._ts);
+  const t = today(), day = S.sel_tk || t, who = S.tkw || '', TT = A('tt').filter(x => isRecurrenceDay(x.start, day)).sort((a, b) => a._ts - b._ts);
   const L = A('tk').filter(x => !who || x.to === who), DL = L.filter(x => x.d === day), marks = new Set(L.map(x => x.d)), nd = DL.filter(x => x.st === 'done').length;
   return `<div class="c psel"><label class="r"><b>انتخاب پرسنل</b><select${ch('tkW')}><option value="">همه کارکنان</option>${STAFF().map(u => `<option value="${u.id}"${who === u.id ? ' selected' : ''}>${e(u.name)}</option>`).join('')}</select></label></div>
   <div class="c">${jcal('tk', day, marks, 'dots')}${day !== t || S.co_tk ? `<div style="margin-top:8px"><button class="s sm"${ck('tkToday')}>بازگشت به امروز</button></div>` : ''}</div>

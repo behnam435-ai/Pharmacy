@@ -1,7 +1,7 @@
 // Service worker: app shell works offline; other tabs are cached in the background.
 // After every deployment with changed files, increase VERSION so phones refresh their cache.
-const VERSION = 'v13';
-const SHELL = ['/', '/fonts.css', '/app.css', '/core.js', '/manifest.webmanifest', '/icons/icon-192.png'];
+const VERSION = 'v14';
+const SHELL = ['/', '/fonts.css', '/fonts/iranyekan-400.woff2', '/fonts/iranyekan-500.woff2', '/fonts/iranyekan-700.woff2', '/app.css', '/core.js', '/manifest.webmanifest', '/icons/icon-192.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
